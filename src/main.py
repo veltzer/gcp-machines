@@ -442,7 +442,12 @@ def root() -> Response | str:
     """ the sign-in page, or the machines the signed-in user may control """
     user = auth.current_user()
     if user is None:
-        return flask.send_from_directory(HTML_DIR, "index.html")
+        # The card a shared link shows needs whole addresses (og:url, og:image): this site's own,
+        # as it was asked for. Behind Cloud Run's proxy the scheme is in X-Forwarded-Proto.
+        scheme = flask.request.headers.get("X-Forwarded-Proto", flask.request.scheme).split(",")[0].strip()
+        with open(os.path.join(HTML_DIR, "index.html"), encoding="utf-8") as f:
+            page = f.read().replace("__ORIGIN__", f"{scheme}://{flask.request.host}")
+        return flask.Response(page, mimetype="text/html")
     machines = get_machines()
     admin = is_admin(user)
     students = pending = owners = summary = None

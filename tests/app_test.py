@@ -265,6 +265,19 @@ def test_root_shows_sign_in_page_when_signed_out() -> None:
     assert "1.2.3.4" not in body
 
 
+def test_a_shared_link_shows_a_card() -> None:
+    """ The sign-in page says what a link to the site looks like when shared, with whole addresses. """
+    module, _fake_compute = load_app()
+    client = module.app.test_client()
+    body = client.get("/", headers={"X-Forwarded-Proto": "https"}).get_data(as_text=True)
+    assert "__ORIGIN__" not in body
+    assert '<meta property="og:image" content="https://localhost/static/social-card.png">' in body
+    assert '<meta name="twitter:card" content="summary_large_image">' in body
+    picture = client.get("/static/social-card.png")
+    assert picture.content_type == "image/png"
+    assert picture.get_data()[:8] == b"\x89PNG\r\n\x1a\n"
+
+
 def test_privacy_page_is_public() -> None:
     module, _fake_compute = load_app()
     response = module.app.test_client().get("/privacy")
