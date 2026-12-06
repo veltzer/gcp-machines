@@ -23,5 +23,7 @@ RUN date --utc --iso-8601=seconds > build_time
 
 ENV PATH="/app/.venv/bin:$PATH"
 
-# Cloud Run tells us which port to listen on via $PORT.
-CMD ["sh", "-c", "exec gunicorn --bind :${PORT} --workers 1 --threads 8 --timeout 0 src.main:app"]
+# Cloud Run sets PORT; default to 8080 for local `docker run`. One process
+# with threads, and no worker timeout: Cloud Run has its own request timeout
+# and stops instances itself.
+CMD ["sh", "-c", "exec gunicorn -b :${PORT:-8080} --workers 1 --threads 8 --timeout 0 src.main:app"]
