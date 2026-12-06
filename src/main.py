@@ -288,10 +288,11 @@ def redirect_to_canonical_host() -> Response | None:
     Cloud Run also answers on its run.app hostnames. Send those to the custom
     domain first, so there is one origin for the session cookie and the
     sign-in providers only ever see the callback URL registered with them.
-    The health check is exempt so probes addressing the service keep working.
+    The health check and /app/version are exempt, so probes addressing the
+    service keep working and a revision can be asked what it is.
     """
     host = app.config["CANONICAL_HOST"]
-    if not host or flask.request.host == host or flask.request.path == "/app/health":
+    if not host or flask.request.host == host or flask.request.path in ("/app/health", "/app/version"):
         return None
     url = urllib.parse.urlsplit(flask.request.url)._replace(scheme="https", netloc=host).geturl()
     return flask.redirect(url, code=308)
