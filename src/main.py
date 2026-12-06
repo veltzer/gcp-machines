@@ -342,7 +342,7 @@ def security_headers(response: flask.Response):
     # GIS needs the origin in the referrer; nothing needs more than that cross-site
     headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     if "K_SERVICE" in os.environ:
-        headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        headers.setdefault("Strict-Transport-Security", "max-age=31536000")
     return response
 
 
