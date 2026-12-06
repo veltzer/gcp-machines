@@ -425,6 +425,18 @@ def verify_page() -> Response:
     return flask.send_from_directory(HTML_DIR, "verify.html")
 
 
+@app.route("/favicon.ico", methods=["GET"])
+def favicon() -> Response:
+    """
+    The site's icon at the address browsers and other clients ask for without
+    reading a page's <link rel="icon">: the same SVG the pages name, which
+    every current browser takes at this address too. Kept a day.
+    """
+    response = app.send_static_file("favicon.svg")
+    response.headers["Cache-Control"] = "public, max-age=86400"
+    return response
+
+
 @app.route("/privacy", methods=["GET"])
 def privacy_page() -> Response:
     """ what the site keeps about its users; public, Google's consent screen links to it """

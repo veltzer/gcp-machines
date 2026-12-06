@@ -1498,6 +1498,16 @@ def test_each_thread_gets_its_own_api_connection() -> None:
     assert call.kwargs["http"] is module.api_http()
 
 
+def test_favicon_ico_is_the_site_icon() -> None:
+    # clients that ask for /favicon.ico without reading the page get the icon the pages name
+    module, _fake_compute = load_app(ADMIN)
+    client = module.app.test_client()
+    response = client.get("/favicon.ico")
+    assert response.mimetype == "image/svg+xml"
+    assert response.data == client.get("/static/favicon.svg").data
+    assert "max-age=86400" in response.headers["Cache-Control"]
+
+
 def test_pages_cannot_be_framed() -> None:
     module, _fake_compute = load_app(ADMIN)
     for response in (module.app.test_client().get("/"), signed_in_client(module).get("/")):
