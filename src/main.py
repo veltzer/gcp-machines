@@ -347,8 +347,9 @@ def security_headers(response: flask.Response):
 
 
 @app.route("/app/health", methods=["GET"])
-def health() -> str:
-    return "ok"
+def health() -> Response:
+    """ The server is up and answering. """
+    return flask.jsonify({"status": "ok"})
 
 
 @app.route("/app/version", methods=["GET"])
