@@ -887,7 +887,7 @@ def test_run_app_hostnames_redirect_to_the_custom_domain() -> None:
     module, _fake_compute = load_app({"CANONICAL_HOST": "machines.veltzer.org"})
     client = module.app.test_client()
     response = client.get("/some/path?x=1", base_url="https://machines-123.us-central1.run.app")
-    assert response.status_code == 308
+    assert response.status_code == 302
     assert response.headers["Location"] == "https://machines.veltzer.org/some/path?x=1"
     assert client.get("/app/health", base_url="https://machines-123.us-central1.run.app").status_code == 200
     assert client.get("/", base_url="https://machines.veltzer.org").status_code == 200

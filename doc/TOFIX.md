@@ -141,9 +141,6 @@ still-open items are carried over under "Repo hygiene").
   `/package.json`, `/package-lock.json`, `/templates`,
   `/requirements.thawed.txt`, `/db`, `/misc`, `/gcloud`). Trim it to what
   the repo contains.
-- `support/gjslint.cfg` and `support/jsl.conf` configure Closure Linter and
-  JavaScript Lint, which nothing runs (oxlint lints `src/static/app.js`).
-  Delete `support/` (and its `.gcloudignore` line).
 - `rsconstruct.toml:20,24` list `config` (only `.lua` files) in the ruff and
   pyrefly `src_dirs`. Drop it (fleet-wide pattern; fix at the fleet's source
   too, keeping `rsmultigit check same` clean).

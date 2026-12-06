@@ -295,7 +295,9 @@ def redirect_to_canonical_host() -> Response | None:
     if not host or flask.request.host == host or flask.request.path in ("/app/health", "/app/version"):
         return None
     url = urllib.parse.urlsplit(flask.request.url)._replace(scheme="https", netloc=host).geturl()
-    return flask.redirect(url, code=308)
+    # 302, not a permanent 301/308: browsers cache a permanent redirect indefinitely, so
+    # when gcp_domain changes they would keep sending people to the old hostname.
+    return flask.redirect(url, code=302)
 
 
 # What a page may load: only this origin (sign-in with Google and GitHub is
