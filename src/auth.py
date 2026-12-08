@@ -107,12 +107,12 @@ def configure(app: flask.Flask) -> None:
 
 
 def mailer():
-    """ what mails the verification links (verification.IdentityPlatform on Cloud Run, LogMailer locally) """
+    """what mails the verification links (verification.IdentityPlatform on Cloud Run, LogMailer locally)"""
     return flask.current_app.config["MAILER"]
 
 
 def forget_mail(email: str) -> None:
-    """ drop what the mailer keeps for an address; a failure is logged, it is only cleaning up """
+    """drop what the mailer keeps for an address; a failure is logged, it is only cleaning up"""
     try:
         mailer().forget(email)
     except (VerificationError, requests.RequestException, ValueError) as error:
@@ -124,7 +124,7 @@ def dev_login_enabled():
 
 
 def current_user():
-    """ the signed-in users.Account, or None """
+    """the signed-in users.Account, or None"""
     if "user" not in flask.g:
         subject = flask.session.get("subject")
         flask.g.user = None if subject is None else users.load(datastore_client(), subject)
@@ -138,18 +138,20 @@ def start_session(account: Account) -> None:
 
 
 def login_required(view: Callable[..., Any]):
-    """ send anyone who is not signed in to the sign-in page """
+    """send anyone who is not signed in to the sign-in page"""
+
     @functools.wraps(view)
     def wrapped(*args: Any, **kwargs: Any):
         if current_user() is None:
             return flask.redirect(flask.url_for("root"))
         return view(*args, **kwargs)
+
     return wrapped
 
 
 @bp.errorhandler(werkzeug.exceptions.HTTPException)
 def handle_http_error(error: HTTPException):
-    """ The email form talks JSON (fetch from app.js); the other routes are browser navigations. """
+    """The email form talks JSON (fetch from app.js); the other routes are browser navigations."""
     if flask.request.path.startswith("/auth/email/"):
         return flask.jsonify({"error": error.description}), error.code or 500
     return error.get_response()
@@ -157,8 +159,9 @@ def handle_http_error(error: HTTPException):
 
 # ─── google ──────────────────────────────────────────────────────────────────
 
+
 def verify_google_token(token: str):
-    """ the verified claims of a Google ID token, raising ValueError otherwise """
+    """the verified claims of a Google ID token, raising ValueError otherwise"""
     audience = OAUTH_PROVIDERS["google"].client_id
     if not audience:
         raise ValueError("GOOGLE_CLIENT_ID is not configured")
@@ -167,11 +170,12 @@ def verify_google_token(token: str):
 
 @bp.route("/login", methods=["GET"])
 def google_callback() -> Response:
-    """ where Google returns: the redirect URI registered with the OAuth client """
+    """where Google returns: the redirect URI registered with the OAuth client"""
     return finish_oauth(_provider("google"))
 
 
 # ─── email and password ──────────────────────────────────────────────────────
+
 
 def _body():
     body = flask.request.get_json(silent=True)
@@ -181,7 +185,7 @@ def _body():
 
 
 def _email(body: dict[str, Any]) -> str:
-    """ the address in the body, validated for shape only """
+    """the address in the body, validated for shape only"""
     email = body.get("email")
     if not isinstance(email, str):
         flask.abort(400, "an email address is required")
@@ -196,7 +200,7 @@ def _token_hash(token: str) -> str:
 
 
 def _pending(token: object):
-    """ the verification a link's token belongs to, while the link still works; else 400 """
+    """the verification a link's token belongs to, while the link still works; else 400"""
     if not isinstance(token, str) or not token:
         flask.abort(400, "this link is not complete: open the one in the mail")
     pending = users.find_verification(datastore_client(), _token_hash(token))
@@ -231,7 +235,7 @@ def email_register() -> Response:
 
 @bp.route("/email/verify", methods=["POST"])
 def email_verify() -> Response:
-    """ which address a link is for, so its page can say so before asking for the password """
+    """which address a link is for, so its page can say so before asking for the password"""
     return flask.jsonify({"email": _pending(_body().get("token")).key.name})
 
 
@@ -252,7 +256,12 @@ def email_password() -> Response:
     if not users.use_verification(datastore_client(), email, _token_hash(body["token"])):
         flask.abort(400, "this link was used or has expired: ask for a new one")
     account = users.sign_in(
-        datastore_client(), f"email:{email}", email, email.split("@")[0], "", verified=True,
+        datastore_client(),
+        f"email:{email}",
+        email,
+        email.split("@")[0],
+        "",
+        verified=True,
         password_hash=generate_password_hash(password),
     )
     forget_mail(email)
@@ -269,8 +278,13 @@ def email_login() -> Response:
     # one message for every failure, so the form does not reveal which emails have accounts
     login = None if account is None else account.login
     hashed = None if login is None else login.get("password_hash")
-    if account is None or login is None or not hashed or not isinstance(password, str) \
-            or not check_password_hash(hashed, password):
+    if (
+        account is None
+        or login is None
+        or not hashed
+        or not isinstance(password, str)
+        or not check_password_hash(hashed, password)
+    ):
         flask.abort(401, "wrong email or password (a new address signs in only after you open the link we mailed it)")
     users.touch(datastore_client(), login, account.user)
     start_session(account)
@@ -278,6 +292,7 @@ def email_login() -> Response:
 
 
 # ─── other providers (oauth 2.0 authorization code) ─────────────────────────
+
 
 @dataclasses.dataclass(frozen=True)
 class OAuthProvider:
@@ -342,7 +357,7 @@ def _callback_url(provider: OAuthProvider) -> str:
 
 
 def exchange_code(provider: OAuthProvider, code: str, redirect_uri: str):
-    """ trade the authorization code for the provider's token response (a dict) """
+    """trade the authorization code for the provider's token response (a dict)"""
     response = requests.post(
         provider.token_url,
         data={
@@ -362,7 +377,7 @@ def exchange_code(provider: OAuthProvider, code: str, redirect_uri: str):
 
 
 def fetch_identity(provider: OAuthProvider, tokens: dict[str, Any]):
-    """ who the tokens belong to: (subject, email, name, picture, email verified) """
+    """who the tokens belong to: (subject, email, name, picture, email verified)"""
     if provider.key == "google":
         claims = verify_google_token(tokens.get("id_token") or "")
         return (
@@ -426,7 +441,7 @@ def oauth_callback(provider: str) -> Response:
 
 
 def finish_oauth(oauth: OAuthProvider) -> Response:
-    """ the provider sent the browser back: check the state, learn who it is, sign them in """
+    """the provider sent the browser back: check the state, learn who it is, sign them in"""
     expected = flask.session.pop("oauth_state", "")
     given = flask.request.args.get("state", "")
     if not expected or not hmac.compare_digest(expected, given):
@@ -438,7 +453,7 @@ def finish_oauth(oauth: OAuthProvider) -> Response:
     try:
         tokens = exchange_code(oauth, code, _callback_url(oauth))
         subject, email, name, picture, verified = fetch_identity(oauth, tokens)
-    except (OAuthError, requests.RequestException, ValueError, KeyError):
+    except OAuthError, requests.RequestException, ValueError, KeyError:
         return _back_with_error(f"{oauth.name} sign-in failed, try again")
     try:
         account = users.sign_in(datastore_client(), subject, email, name, picture, verified=verified)
@@ -449,6 +464,7 @@ def finish_oauth(oauth: OAuthProvider) -> Response:
 
 
 # ─── development ─────────────────────────────────────────────────────────────
+
 
 @bp.route("/dev-login", methods=["POST"])
 def dev_login() -> Response:

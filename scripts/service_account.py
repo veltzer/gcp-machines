@@ -47,15 +47,18 @@ ROLES = [
     "roles/identitytoolkit.admin",
 ]
 
+
 def get_iam_client() -> typing.Any:
     """Initializes and returns an IAM API client."""
     credentials, _ = google.auth.default()
     return discovery.build("iam", "v1", credentials=credentials)
 
+
 def get_crm_client() -> typing.Any:
     """Initializes and returns a Cloud Resource Manager API client."""
     credentials, _ = google.auth.default()
     return discovery.build("cloudresourcemanager", "v1", credentials=credentials)
+
 
 def service_account_email(project_id: str) -> str:
     """
@@ -63,16 +66,16 @@ def service_account_email(project_id: str) -> str:
     """
     return f"{SERVICE_ACCOUNT_NAME}@{project_id}.iam.gserviceaccount.com"
 
+
 def find_service_account(project_id: str, iam_client: Any):
     """
     Returns the service account resource dict if our SA exists in the project,
     or None if it does not.
     """
     email = service_account_email(project_id)
-    accounts = iam_client.projects().serviceAccounts().list(
-        name=f"projects/{project_id}"
-    ).execute().get("accounts", [])
+    accounts = iam_client.projects().serviceAccounts().list(name=f"projects/{project_id}").execute().get("accounts", [])
     return next((acc for acc in accounts if acc.get("email") == email), None)
+
 
 def create_service_account(project_id: str, iam_client: Any) -> str:
     """
@@ -84,9 +87,7 @@ def create_service_account(project_id: str, iam_client: Any) -> str:
     existing_account = find_service_account(project_id, iam_client)
     if existing_account:
         print(f"Service account '{email}' already exists. Deleting it first.")
-        iam_client.projects().serviceAccounts().delete(
-            name=existing_account["name"]
-        ).execute()
+        iam_client.projects().serviceAccounts().delete(name=existing_account["name"]).execute()
         print("Existing service account deleted.")
 
     print(f"Creating service account '{email}'...")
@@ -96,6 +97,7 @@ def create_service_account(project_id: str, iam_client: Any) -> str:
     ).execute()
     print("Service account created successfully.")
     return email
+
 
 def grant_roles(project_id: str, email: str, crm_client: Any) -> None:
     """
@@ -115,10 +117,9 @@ def grant_roles(project_id: str, email: str, crm_client: Any) -> None:
             policy.setdefault("bindings", []).append({"role": role, "members": [member]})
         print(f"  - Added binding for role: {role}")
 
-    crm_client.projects().setIamPolicy(
-        resource=project_id, body={"policy": policy}
-    ).execute()
+    crm_client.projects().setIamPolicy(resource=project_id, body={"policy": policy}).execute()
     print("All roles granted successfully.")
+
 
 def list_granted_roles(project_id: str, email: str, crm_client: Any):
     """
@@ -140,12 +141,9 @@ def list_granted_roles(project_id: str, email: str, crm_client: Any):
                 f"give the service account that role, then retry."
             ) from e
         raise
-    roles = {
-        binding["role"]
-        for binding in policy.get("bindings", [])
-        if member in binding.get("members", [])
-    }
+    roles = {binding["role"] for binding in policy.get("bindings", []) if member in binding.get("members", [])}
     return sorted(roles)
+
 
 def create_and_download_key(project_id: str, email: str, iam_client: Any) -> None:
     """
@@ -155,10 +153,13 @@ def create_and_download_key(project_id: str, email: str, iam_client: Any) -> Non
     os.makedirs(os.path.dirname(key_path), exist_ok=True)
 
     print(f"Creating and downloading key to '{key_path}'...")
-    key = iam_client.projects().serviceAccounts().keys().create(
-        name=f"projects/{project_id}/serviceAccounts/{email}",
-        body={}
-    ).execute()
+    key = (
+        iam_client.projects()
+        .serviceAccounts()
+        .keys()
+        .create(name=f"projects/{project_id}/serviceAccounts/{email}", body={})
+        .execute()
+    )
 
     key_data = base64.b64decode(key["privateKeyData"]).decode("utf-8")
     with open(key_path, "w", encoding="utf-8") as f:
@@ -166,6 +167,7 @@ def create_and_download_key(project_id: str, email: str, iam_client: Any) -> Non
 
     print(f"Key successfully created and saved to {key_path}")
     print("IMPORTANT: Set the GOOGLE_APPLICATION_CREDENTIALS environment variable to this path.")
+
 
 def handle_create(_args, project_id: str) -> None:
     """Create the service account, grant roles, and download a key."""
@@ -175,15 +177,15 @@ def handle_create(_args, project_id: str) -> None:
     grant_roles(project_id, email, crm_client)
     create_and_download_key(project_id, email, iam_client)
 
+
 def handle_grant(_args, project_id: str) -> None:
     """Grant all roles to the existing service account without recreating it."""
     iam_client = get_iam_client()
     email = service_account_email(project_id)
     if find_service_account(project_id, iam_client) is None:
-        raise SystemExit(
-            f"Service account '{email}' does not exist. Run `create` first."
-        )
+        raise SystemExit(f"Service account '{email}' does not exist. Run `create` first.")
     grant_roles(project_id, email, get_crm_client())
+
 
 def handle_show(_args, project_id: str) -> None:
     """Show the service account and the active-credentials identity."""
@@ -201,6 +203,7 @@ def handle_show(_args, project_id: str) -> None:
     active = getattr(credentials, "service_account_email", None)
     print(f"Active credentials:    {active or '(user credentials)'}")
 
+
 def handle_roles(_args, project_id: str) -> None:
     """List the roles currently bound to the service account."""
     email = service_account_email(project_id)
@@ -211,6 +214,7 @@ def handle_roles(_args, project_id: str) -> None:
     for role in roles:
         print(role)
 
+
 def handle_delete(_args, project_id: str) -> None:
     """Delete the service account if it exists."""
     iam_client = get_iam_client()
@@ -220,16 +224,13 @@ def handle_delete(_args, project_id: str) -> None:
         print(f"Service account '{email}' does not exist. Nothing to delete.")
         return
     print(f"Deleting service account '{email}'...")
-    iam_client.projects().serviceAccounts().delete(
-        name=existing_account["name"]
-    ).execute()
+    iam_client.projects().serviceAccounts().delete(name=existing_account["name"]).execute()
     print("Service account deleted.")
+
 
 def main() -> None:
     """Main entry point and command-line parser."""
-    parser = argparse.ArgumentParser(
-        description="Manage the application service account and its IAM permissions."
-    )
+    parser = argparse.ArgumentParser(description="Manage the application service account and its IAM permissions.")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     commands = {
@@ -246,6 +247,7 @@ def main() -> None:
     args = parser.parse_args()
     _, project_id = google.auth.default()
     args.func(args, project_id)
+
 
 if __name__ == "__main__":
     main()

@@ -48,7 +48,7 @@ class VerificationError(Exception):
 
 
 class IdentityPlatform:
-    """ the verification mail, sent through Identity Platform """
+    """the verification mail, sent through Identity Platform"""
 
     def __init__(self, credentials: Any, project_id: str | None) -> None:
         credentials = google.auth.credentials.with_scopes_if_required(credentials, SCOPES)
@@ -64,18 +64,18 @@ class IdentityPlatform:
         return data
 
     def _lookup(self, email: str):
-        """ the Identity Platform user for an address, or None """
+        """the Identity Platform user for an address, or None"""
         users = self._post(f"{self.admin}/accounts:lookup", {"email": [email]}).get("users", [])
         return users[0] if users else None
 
     def forget(self, email: str) -> None:
-        """ the address is proven (or its link replaced): drop its Identity Platform user, if any """
+        """the address is proven (or its link replaced): drop its Identity Platform user, if any"""
         user = self._lookup(email)
         if user is not None:
             self._post(f"{self.admin}/accounts:delete", {"localId": user["localId"]})
 
     def send(self, email: str, continue_url: str) -> None:
-        """ mail a verification link to the address, voiding any earlier one """
+        """mail a verification link to the address, voiding any earlier one"""
         self.forget(email)
         password = secrets.token_urlsafe(32)
         self._post(f"{self.admin}/accounts", {"email": email, "password": password})
@@ -90,7 +90,7 @@ class IdentityPlatform:
 
 
 class LogMailer:
-    """ local development: the link goes to the server log instead of a mailbox """
+    """local development: the link goes to the server log instead of a mailbox"""
 
     def send(self, email: str, continue_url: str) -> None:
         logger.warning("verification link for %s: %s", email, continue_url)

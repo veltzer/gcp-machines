@@ -38,7 +38,7 @@ class FakeKey:
 
 
 class FakeClient:
-    """ the corner of datastore.Client the script uses, over a dict of logins """
+    """the corner of datastore.Client the script uses, over a dict of logins"""
 
     def __init__(self, logins: list[Any]) -> None:
         self.logins = {login.key.name: login for login in logins}
@@ -66,7 +66,7 @@ OLD_FIELDS = {"account_id": "a1", "verification_sent": "then", "verification_tok
 
 
 def run(logins: list[Any], *argv: str) -> tuple[FakeClient, int | None, str]:
-    """ runs main() against the logins with the given arguments: (client, exit status, printed output) """
+    """runs main() against the logins with the given arguments: (client, exit status, printed output)"""
     module = load_script()
     client = FakeClient(logins)
     out: list[str] = []
@@ -74,10 +74,12 @@ def run(logins: list[Any], *argv: str) -> tuple[FakeClient, int | None, str]:
     def printed(*values: object) -> None:
         out.append(" ".join(map(str, values)))
 
-    with unittest.mock.patch.object(sys, "argv", ["migrate_verified_only.py", *argv]), \
-            unittest.mock.patch("google.auth.default", return_value=(unittest.mock.Mock(spec=[]), "test-project")), \
-            unittest.mock.patch("google.cloud.datastore.Client", return_value=client), \
-            unittest.mock.patch("builtins.print", side_effect=printed):
+    with (
+        unittest.mock.patch.object(sys, "argv", ["migrate_verified_only.py", *argv]),
+        unittest.mock.patch("google.auth.default", return_value=(unittest.mock.Mock(spec=[]), "test-project")),
+        unittest.mock.patch("google.cloud.datastore.Client", return_value=client),
+        unittest.mock.patch("builtins.print", side_effect=printed),
+    ):
         try:
             module.main()
             status = 0

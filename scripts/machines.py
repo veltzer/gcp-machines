@@ -35,6 +35,7 @@ STUDENTS_FILE = os.path.join(
     "students.txt",
 )
 
+
 def read_students() -> list[tuple[str, str | None]]:
     """
     Reads the students file and returns a list of (owner, email) pairs,
@@ -58,6 +59,7 @@ def read_students() -> list[tuple[str, str | None]]:
             students.append((parts[0], parts[1] if len(parts) > 1 else None))
     return students
 
+
 # The user the ssh-keys metadata is created for, and so the one connect and
 # tunnel log in as by default.
 DEFAULT_USER = provision.DEFAULT_USER
@@ -75,6 +77,7 @@ MACHINE_VCPUS = provision.MACHINE_VCPUS
 MACHINE_QUOTA_METRICS = provision.MACHINE_QUOTA_METRICS
 MAX_RUN_SECONDS = provision.MAX_RUN_SECONDS
 RUN_LIMIT = provision.RUN_LIMIT
+
 
 def require_default_account(credentials: Any) -> None:
     """
@@ -95,10 +98,12 @@ def require_default_account(credentials: Any) -> None:
             "GOOGLE_APPLICATION_CREDENTIALS / open a fresh shell), then re-run."
         )
 
+
 def get_compute_client() -> typing.Any:
     """Initializes and returns a Compute Engine API client."""
     credentials, _ = google.auth.default()
     return discovery.build("compute", "v1", credentials=credentials)
+
 
 def get_all_instances(project_id: str, compute: Any):
     """
@@ -111,16 +116,16 @@ def get_all_instances(project_id: str, compute: Any):
         for instances_data in response["items"].values():
             instances = instances_data.get("instances", [])
             all_instances.extend(instances)
-        request = compute.instances().aggregatedList_next(
-            previous_request=request, previous_response=response
-        )
+        request = compute.instances().aggregatedList_next(previous_request=request, previous_response=response)
     return all_instances
+
 
 def list_machines_full(project_id: str, compute: Any):
     """
     Lists all instances in the project, returning the full JSON info for each.
     """
     return get_all_instances(project_id, compute)
+
 
 def list_machines(project_id: str, compute: Any):
     """
@@ -131,11 +136,14 @@ def list_machines(project_id: str, compute: Any):
     for instance in get_all_instances(project_id, compute):
         owner = instance.get("labels", {}).get("owner", "N/A")
         ip = instance["networkInterfaces"][0]["accessConfigs"][0].get("natIP", "N/A")
-        data.append({
-            "owner": owner,
-            "ip": ip,
-        })
+        data.append(
+            {
+                "owner": owner,
+                "ip": ip,
+            }
+        )
     return data
+
 
 def print_machines_table(data: list[dict[str, Any]]) -> None:
     """
@@ -149,6 +157,7 @@ def print_machines_table(data: list[dict[str, Any]]) -> None:
     for owner, ip in rows:
         print(f"{owner:<{owner_width}}  {ip:<{ip_width}}")
 
+
 # The three ways of waiting for a batch of asynchronous zone operations.
 #   "none"  - fire every operation and return immediately, waiting for none.
 #   "each"  - fire each operation and wait for it to finish before firing the
@@ -159,6 +168,7 @@ WAIT_NONE = "none"
 WAIT_EACH = "each"
 WAIT_ALL = "all"
 
+
 def wait_for_operation(project_id: str, compute: Any, zone: str, op_name: str, action: str = "finish") -> None:
     """
     Blocks until a single zone operation finishes, raising on error. action
@@ -167,14 +177,13 @@ def wait_for_operation(project_id: str, compute: Any, zone: str, op_name: str, a
     """
     print(f"Waiting for 1 machine to {action}...")
     while True:
-        result = compute.zoneOperations().get(
-            project=project_id, zone=zone, operation=op_name
-        ).execute()
+        result = compute.zoneOperations().get(project=project_id, zone=zone, operation=op_name).execute()
         if result["status"] == "DONE":
             if "error" in result:
                 raise ValueError(result["error"])
             return
         time.sleep(1)
+
 
 def wait_for_operations(project_id: str, compute: Any, operations: list[tuple[str, str]], action: str = "finish") -> None:
     """
@@ -188,6 +197,7 @@ def wait_for_operations(project_id: str, compute: Any, operations: list[tuple[st
     for zone, op_name in operations:
         wait_for_operation_quiet(project_id, compute, zone, op_name)
 
+
 def wait_for_operation_quiet(project_id: str, compute: Any, zone: str, op_name: str) -> None:
     """
     Blocks until a single zone operation finishes, raising on error, without
@@ -195,25 +205,26 @@ def wait_for_operation_quiet(project_id: str, compute: Any, zone: str, op_name: 
     batch-level message.
     """
     while True:
-        result = compute.zoneOperations().get(
-            project=project_id, zone=zone, operation=op_name
-        ).execute()
+        result = compute.zoneOperations().get(project=project_id, zone=zone, operation=op_name).execute()
         if result["status"] == "DONE":
             if "error" in result:
                 raise ValueError(result["error"])
             return
         time.sleep(1)
 
+
 def get_secrets_client() -> typing.Any:
     """Initializes and returns a Secret Manager API client."""
     credentials, _ = google.auth.default()
     return discovery.build("secretmanager", "v1", credentials=credentials)
 
+
 def delete_machine_keys(project_id: str, secrets: Any, instance_names: list[str]) -> None:
-    """ Deletes the key secrets of the given instances, where they exist. """
+    """Deletes the key secrets of the given instances, where they exist."""
     for name in instance_names:
         if provision.delete_key(secrets, project_id, name):
             print(f"Deleted key of {name}.")
+
 
 def stop_all_machines(project_id: str, compute: Any, wait_mode: str) -> None:
     """
@@ -229,9 +240,7 @@ def stop_all_machines(project_id: str, compute: Any, wait_mode: str) -> None:
         for instance in zone_data.get("instances", []):
             if instance["status"] == "RUNNING":
                 print(f"Stopping {instance['name']} in {zone_name}...")
-                operation = compute.instances().stop(
-                    project=project_id, zone=zone_name, instance=instance["name"]
-                ).execute()
+                operation = compute.instances().stop(project=project_id, zone=zone_name, instance=instance["name"]).execute()
                 if wait_mode == WAIT_EACH:
                     wait_for_operation(project_id, compute, zone_name, operation["name"], "stop")
                 else:
@@ -242,13 +251,15 @@ def stop_all_machines(project_id: str, compute: Any, wait_mode: str) -> None:
     if wait_mode == WAIT_ALL:
         wait_for_operations(project_id, compute, operations, "stop")
 
+
 def has_run_limit(instance: dict[str, Any]):
-    """ whether the instance already carries RUN_LIMIT """
+    """whether the instance already carries RUN_LIMIT"""
     scheduling = instance.get("scheduling", {})
     return (
         str(scheduling.get("maxRunDuration", {}).get("seconds")) == str(MAX_RUN_SECONDS)
         and scheduling.get("instanceTerminationAction") == RUN_LIMIT["instanceTerminationAction"]
     )
+
 
 def set_limit_all_machines(project_id: str, compute: Any, wait_mode: str) -> None:
     """
@@ -271,10 +282,16 @@ def set_limit_all_machines(project_id: str, compute: Any, wait_mode: str) -> Non
             skipped.append(name)
             continue
         print(f"Limiting {name} in {zone_name} to {MAX_RUN_SECONDS // 3600}h of running...")
-        operation = compute.instances().setScheduling(
-            project=project_id, zone=zone_name, instance=name,
-            body={**instance.get("scheduling", {}), **RUN_LIMIT},
-        ).execute()
+        operation = (
+            compute.instances()
+            .setScheduling(
+                project=project_id,
+                zone=zone_name,
+                instance=name,
+                body={**instance.get("scheduling", {}), **RUN_LIMIT},
+            )
+            .execute()
+        )
         if wait_mode == WAIT_EACH:
             wait_for_operation(project_id, compute, zone_name, operation["name"], "be limited")
         else:
@@ -287,6 +304,7 @@ def set_limit_all_machines(project_id: str, compute: Any, wait_mode: str) -> Non
             f"Not limited (not stopped): {', '.join(skipped)}.\n"
             "Stop them (python scripts/machines.py stop) and run set-limit again."
         )
+
 
 def continue_all_machines(project_id: str, compute: Any, wait_mode: str) -> None:
     """
@@ -302,9 +320,7 @@ def continue_all_machines(project_id: str, compute: Any, wait_mode: str) -> None
         for instance in zone_data.get("instances", []):
             if instance["status"] == "TERMINATED":
                 print(f"Continuing {instance['name']} in {zone_name}...")
-                operation = compute.instances().start(
-                    project=project_id, zone=zone_name, instance=instance["name"]
-                ).execute()
+                operation = compute.instances().start(project=project_id, zone=zone_name, instance=instance["name"]).execute()
                 if wait_mode == WAIT_EACH:
                     wait_for_operation(project_id, compute, zone_name, operation["name"], "come up")
                 else:
@@ -315,6 +331,7 @@ def continue_all_machines(project_id: str, compute: Any, wait_mode: str) -> None
     if wait_mode == WAIT_ALL:
         wait_for_operations(project_id, compute, operations, "come up")
 
+
 def delete_all_machines(project_id: str, compute: Any, wait_mode: str) -> None:
     """
     Deletes all compute instances in the project, and their ssh key secrets.
@@ -324,7 +341,7 @@ def delete_all_machines(project_id: str, compute: Any, wait_mode: str) -> None:
     deletes are asynchronous: without it a subsequent `list` may still report
     the instances being deleted.
     """
-    if input("This will delete ALL instances. Are you sure? (y/n): ").lower() != 'y':
+    if input("This will delete ALL instances. Are you sure? (y/n): ").lower() != "y":
         print("Aborted.")
         return
     instances = compute.instances().aggregatedList(project=project_id).execute()
@@ -335,9 +352,7 @@ def delete_all_machines(project_id: str, compute: Any, wait_mode: str) -> None:
         for instance in zone_data.get("instances", []):
             deleted.append(instance["name"])
             print(f"Deleting {instance['name']} in {zone_name}...")
-            operation = compute.instances().delete(
-                project=project_id, zone=zone_name, instance=instance["name"]
-            ).execute()
+            operation = compute.instances().delete(project=project_id, zone=zone_name, instance=instance["name"]).execute()
             if wait_mode == WAIT_EACH:
                 wait_for_operation(project_id, compute, zone_name, operation["name"], "be deleted")
             else:
@@ -348,9 +363,11 @@ def delete_all_machines(project_id: str, compute: Any, wait_mode: str) -> None:
     # the keys go with their machines: a later machine of the same name gets a new one
     delete_machine_keys(project_id, get_secrets_client(), deleted)
 
+
 # Cache of per-region CPU quota limit, keyed by region name. Populated lazily
 # by zone_machine_limit so zones sharing a region don't re-fetch it.
 _REGION_CPU_LIMIT_CACHE: dict[str, int | None] = {}
+
 
 def zone_machine_limit(project_id: str, compute: Any, zone: str) -> int | None:
     """
@@ -366,14 +383,11 @@ def zone_machine_limit(project_id: str, compute: Any, zone: str) -> int | None:
     region = zone.rsplit("-", 1)[0]
     if region not in _REGION_CPU_LIMIT_CACHE:
         region_info = compute.regions().get(project=project_id, region=region).execute()
-        limits = [
-            int(q["limit"])
-            for q in region_info.get("quotas", [])
-            if q["metric"] in MACHINE_QUOTA_METRICS
-        ]
+        limits = [int(q["limit"]) for q in region_info.get("quotas", []) if q["metric"] in MACHINE_QUOTA_METRICS]
         _REGION_CPU_LIMIT_CACHE[region] = min(limits) if limits else None
     cpu_limit = _REGION_CPU_LIMIT_CACHE[region]
     return None if cpu_limit is None else cpu_limit // MACHINE_VCPUS
+
 
 def list_regions(project_id: str, compute: Any) -> None:
     """
@@ -382,6 +396,7 @@ def list_regions(project_id: str, compute: Any) -> None:
     regions = compute.regions().list(project=project_id).execute()
     for region in regions["items"]:
         print(region["name"])
+
 
 def machine_limits(project_id: str, compute: Any) -> None:
     """
@@ -407,6 +422,7 @@ def machine_limits(project_id: str, compute: Any) -> None:
     for zone, allowed in rows:
         print(f"{zone:<{zone_width}}  {allowed}")
 
+
 def show_input_sample() -> None:
     """
     Prints a fake 10-line sample of the input expected in the students file,
@@ -417,11 +433,20 @@ def show_input_sample() -> None:
     """
     print("# <owner-name> [email]; # starts a comment")
     owners = [
-        "alice", "bob", "carol", "dave", "eve",
-        "frank", "grace", "heidi", "ivan", "judy",
+        "alice",
+        "bob",
+        "carol",
+        "dave",
+        "eve",
+        "frank",
+        "grace",
+        "heidi",
+        "ivan",
+        "judy",
     ]
     for owner in owners:
         print(f"{owner} {owner}@gmail.com")
+
 
 def create_command(args: argparse.Namespace, project_id: str, compute: Any) -> None:
     """
@@ -443,10 +468,7 @@ def create_command(args: argparse.Namespace, project_id: str, compute: Any) -> N
             duplicates.add(owner)
         seen.add(owner)
     if duplicates:
-        raise ValueError(
-            f"Duplicate owner(s) in {STUDENTS_FILE}: "
-            f"{', '.join(sorted(duplicates))}"
-        )
+        raise ValueError(f"Duplicate owner(s) in {STUDENTS_FILE}: {', '.join(sorted(duplicates))}")
     invalid = [owner for owner in owners if provision.instance_name(owner, 1) is None]
     if invalid:
         raise ValueError(f"Owner(s) that make no valid machine name: {', '.join(invalid)}")
@@ -501,10 +523,12 @@ def create_command(args: argparse.Namespace, project_id: str, compute: Any) -> N
     if args.wait_mode == WAIT_ALL:
         wait_for_operations(project_id, compute, operations, "come up")
 
+
 # The connect and tunnel commands never write an IP down: a machine is
 # identified by the "owner" label it was created with, and its external IP is
 # read live from the Compute API at the moment of connecting. Suspending and
 # resuming a machine changes its IP, so anything cached would be stale.
+
 
 def add_target_arguments(subparser: ArgumentParser) -> None:
     """
@@ -522,6 +546,7 @@ def add_target_arguments(subparser: ArgumentParser) -> None:
         default=None,
         help="Private key to use (default: the machine's own key, fetched from Secret Manager).",
     )
+
 
 def run_ssh(project_id: str, name: str, key: str, ssh_args: list[str]):
     """
@@ -545,6 +570,7 @@ def run_ssh(project_id: str, name: str, key: str, ssh_args: list[str]):
         status = call_ssh(path, ssh_args)
     sys.exit(status)
 
+
 def call_ssh(key_path: str, ssh_args: list[str]) -> int:
     """
     Runs "ssh -i <key_path> <ssh_args>" and returns its exit status; ctrl-c,
@@ -554,6 +580,7 @@ def call_ssh(key_path: str, ssh_args: list[str]) -> int:
         return subprocess.call(["ssh", "-i", key_path, *ssh_args])
     except KeyboardInterrupt:
         return 130
+
 
 def instance_ip(instance: dict[str, Any]):
     """
@@ -568,15 +595,13 @@ def instance_ip(instance: dict[str, Any]):
         return None
     return access_configs[0].get("natIP")
 
+
 def find_by_owner(project_id: str, compute: Any, owner: str):
     """
     Returns the instances labelled with the given owner.
     """
-    return [
-        instance
-        for instance in get_all_instances(project_id, compute)
-        if instance.get("labels", {}).get("owner") == owner
-    ]
+    return [instance for instance in get_all_instances(project_id, compute) if instance.get("labels", {}).get("owner") == owner]
+
 
 def owner_machine(project_id: str, compute: Any, owner: str):
     """
@@ -589,15 +614,16 @@ def owner_machine(project_id: str, compute: Any, owner: str):
     """
     instances = find_by_owner(project_id, compute, owner)
     if not instances:
-        known = sorted({
-            label
-            for instance in get_all_instances(project_id, compute)
-            if (label := instance.get("labels", {}).get("owner")) is not None
-        })
+        known = sorted(
+            {
+                label
+                for instance in get_all_instances(project_id, compute)
+                if (label := instance.get("labels", {}).get("owner")) is not None
+            }
+        )
         sys.exit(
             f"No machine labelled owner='{owner}'.\n"
-            + (f"Known owners: {', '.join(known)}" if known
-               else "No machine in the project carries an owner label.")
+            + (f"Known owners: {', '.join(known)}" if known else "No machine in the project carries an owner label.")
         )
     if len(instances) > 1:
         names = ", ".join(sorted(instance["name"] for instance in instances))
@@ -618,6 +644,7 @@ def owner_machine(project_id: str, compute: Any, owner: str):
         )
     return instance["name"], ip
 
+
 def strip_separator(extra_args: list[str]):
     """
     Drops the leading "--" argparse.REMAINDER keeps when the user separates
@@ -626,6 +653,7 @@ def strip_separator(extra_args: list[str]):
     if extra_args and extra_args[0] == "--":
         return extra_args[1:]
     return extra_args
+
 
 def parse_ports(spec: str) -> tuple[int, int]:
     """
@@ -636,17 +664,14 @@ def parse_ports(spec: str) -> tuple[int, int]:
     """
     parts = spec.split(":")
     if len(parts) > 2:
-        raise argparse.ArgumentTypeError(
-            f"Bad port specification '{spec}'; expected <local>:<remote> or <port>."
-        )
+        raise argparse.ArgumentTypeError(f"Bad port specification '{spec}'; expected <local>:<remote> or <port>.")
     ports = []
     for part in parts:
         if not part.isdigit() or not 1 <= int(part) <= 65535:
-            raise argparse.ArgumentTypeError(
-                f"Bad port '{part}' in '{spec}'; expected a number in 1-65535."
-            )
+            raise argparse.ArgumentTypeError(f"Bad port '{part}' in '{spec}'; expected a number in 1-65535.")
         ports.append(int(part))
     return (ports[0], ports[-1])
+
 
 def connect_command(args: argparse.Namespace, project_id: str, compute: Any):
     """
@@ -655,6 +680,7 @@ def connect_command(args: argparse.Namespace, project_id: str, compute: Any):
     name, ip = owner_machine(project_id, compute, args.owner)
     print(f"Connecting to {args.owner} at {ip}...", file=sys.stderr)
     run_ssh(project_id, name, args.key, [f"{args.user}@{ip}", *strip_separator(args.ssh_args)])
+
 
 def test_port_command(args: argparse.Namespace, project_id: str, compute: Any) -> None:
     """
@@ -680,6 +706,7 @@ def test_port_command(args: argparse.Namespace, project_id: str, compute: Any) -
         sys.exit(1)
     print(f"{ip}:{args.port} OPEN")
 
+
 def tunnel_command(args: argparse.Namespace, project_id: str, compute: Any):
     """
     Opens an SSH port-forward to a student's machine by owner name.
@@ -687,11 +714,11 @@ def tunnel_command(args: argparse.Namespace, project_id: str, compute: Any):
     name, ip = owner_machine(project_id, compute, args.owner)
     local_port, remote_port = args.ports
     print(
-        f"Forwarding localhost:{local_port} to {args.host}:{remote_port} "
-        f"on {args.owner} ({ip}); ctrl-c to stop.",
+        f"Forwarding localhost:{local_port} to {args.host}:{remote_port} on {args.owner} ({ip}); ctrl-c to stop.",
         file=sys.stderr,
     )
     run_ssh(project_id, name, args.key, ["-N", "-L", f"{local_port}:{args.host}:{remote_port}", f"{args.user}@{ip}"])
+
 
 def add_wait_flag(subparser: ArgumentParser) -> None:
     """
@@ -700,24 +727,34 @@ def add_wait_flag(subparser: ArgumentParser) -> None:
     """
     group = subparser.add_mutually_exclusive_group()
     group.add_argument(
-        "--wait-all", dest="wait_mode", action="store_const", const=WAIT_ALL,
+        "--wait-all",
+        dest="wait_mode",
+        action="store_const",
+        const=WAIT_ALL,
         default=WAIT_ALL,
         help="Fire all operations, then wait for all of them (default).",
     )
     group.add_argument(
-        "--wait-each", dest="wait_mode", action="store_const", const=WAIT_EACH,
+        "--wait-each",
+        dest="wait_mode",
+        action="store_const",
+        const=WAIT_EACH,
         help="Wait for each operation to finish before starting the next.",
     )
     group.add_argument(
-        "--no-wait", dest="wait_mode", action="store_const", const=WAIT_NONE,
+        "--no-wait",
+        dest="wait_mode",
+        action="store_const",
+        const=WAIT_NONE,
         help="Fire all operations and don't wait for any of them.",
     )
+
 
 Command = Callable[[argparse.Namespace, str, Any], object]
 
 
 def command(parser: argparse.ArgumentParser, run: Command) -> None:
-    """ Sets what a subcommand runs. """
+    """Sets what a subcommand runs."""
     parser.set_defaults(func=run)
 
 
@@ -870,6 +907,7 @@ def main() -> None:
     require_default_account(credentials)
     compute = get_compute_client()
     args.func(args, project_id, compute)
+
 
 if __name__ == "__main__":
     main()

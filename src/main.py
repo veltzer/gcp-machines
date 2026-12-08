@@ -65,7 +65,7 @@ def load_build_info():
 
 
 def secret_key() -> str:
-    """ the key that signs the session cookie: required on Cloud Run, random locally """
+    """the key that signs the session cookie: required on Cloud Run, random locally"""
     key = os.environ.get("SECRET_KEY")
     if key:
         return key
@@ -101,12 +101,13 @@ _thread_local = threading.local()
 
 
 def api_http():
-    """ this thread's own authorized connection for the Google API clients """
+    """this thread's own authorized connection for the Google API clients"""
     http = getattr(_thread_local, "http", None)
     if http is None:
         http = google_auth_httplib2.AuthorizedHttp(credentials, http=httplib2.Http())
         _thread_local.http = http
     return http
+
 
 # What Compute Engine allows in instance and zone names; checked before a
 # name goes into an API path.
@@ -114,16 +115,14 @@ RESOURCE_NAME = provision.RESOURCE_NAME
 datastore_client = datastore.Client(project=project_id)
 app.config["DATASTORE"] = datastore_client
 # Identity Platform mails the verification links on Cloud Run; locally they go to the log
-app.config["MAILER"] = verification.IdentityPlatform(credentials, project_id) if "K_SERVICE" in os.environ else verification.LogMailer()
+app.config["MAILER"] = (
+    verification.IdentityPlatform(credentials, project_id) if "K_SERVICE" in os.environ else verification.LogMailer()
+)
 
 # Admins see and control every machine; everyone else only their own. Comma
 # separated emails, set in .gcp.conf. Every account has a proven email (see
 # users.py), so a listed one is the admin however they sign in.
-ADMIN_EMAILS = {
-    email.strip().lower()
-    for email in os.environ.get("ADMIN_EMAILS", "").split(",")
-    if email.strip()
-}
+ADMIN_EMAILS = {email.strip().lower() for email in os.environ.get("ADMIN_EMAILS", "").split(",") if email.strip()}
 
 # The course roster, email -> machine owner label, lives in Datastore (kind
 # "student", key = email), pushed there by `scripts/iap.py sync`. It is
@@ -134,21 +133,20 @@ _mapping_cache = {"expiry": 0.0, "mapping": {}}
 
 
 def email_to_owner():
-    """ email -> owner mapping from Datastore, cached for a short while """
+    """email -> owner mapping from Datastore, cached for a short while"""
     now = time.monotonic()
     if now >= _mapping_cache["expiry"]:
         # keep serving the last known mapping over a Datastore hiccup
         with contextlib.suppress(Exception):
             _mapping_cache["mapping"] = {
-                entity.key.name: entity["owner"]
-                for entity in datastore_client.query(kind="student").fetch()
+                entity.key.name: entity["owner"] for entity in datastore_client.query(kind="student").fetch()
             }
         _mapping_cache["expiry"] = now + MAPPING_TTL_SECONDS
     return _mapping_cache["mapping"]
 
 
 def is_admin(user: Account) -> bool:
-    """ admins see and control all machines """
+    """admins see and control all machines"""
     return user.email.lower() in ADMIN_EMAILS
 
 
@@ -169,7 +167,7 @@ def assignment(user: Account):
 
 
 def owner_of(user: Any):
-    """ the machine owner label this account may control, or None """
+    """the machine owner label this account may control, or None"""
     return assignment(user)[0]
 
 
@@ -184,7 +182,7 @@ METHOD_ICONS = {"google": "google", "github": "github", "email": "email", "dev":
 
 
 def sign_in_method(user: Any):
-    """ how this account signed in, for the top bar: {"name", "icon"} """
+    """how this account signed in, for the top bar: {"name", "icon"}"""
     name = "email and password" if user.method == "email" else METHODS.get(user.method, user.method)
     return {"name": name, "icon": METHOD_ICONS.get(user.method, "email")}
 
@@ -194,7 +192,7 @@ PROVIDER_IDS = {"google": "Google ID", "github": "GitHub user ID", "email": "Ema
 
 
 def describe_login(login: Any, current: Any, email: str):
-    """ one way of signing in, as the account panel shows it """
+    """one way of signing in, as the account panel shows it"""
     method, _, provider_id = login.key.name.partition(":")
     last = login.get("last_login")
     return {
@@ -252,23 +250,21 @@ def students_table(machines: list[dict[str, Any]]):
         account = users.Account(None, user)
         owner, source = assignment(account)
         names = sorted(METHODS.get(m, m) for m in methods.get(account.email, []))
-        rows.append({
-            "name": account.name,
-            "email": account.email,
-            "method": ", ".join(names) or "none",
-            "admin": is_admin(account),
-            "owner": owner,
-            "source": source,
-            "assigned": account.owner or "",
-            "limit": account.machine_limit,
-        })
+        rows.append(
+            {
+                "name": account.name,
+                "email": account.email,
+                "method": ", ".join(names) or "none",
+                "admin": is_admin(account),
+                "owner": owner,
+                "source": source,
+                "assigned": account.owner or "",
+                "limit": account.machine_limit,
+            }
+        )
     rows.sort(key=lambda row: (row["email"], row["method"]))
     signed_up = {row["email"].lower() for row in rows}
-    pending = [
-        {"email": email, "owner": owner}
-        for email, owner in sorted(email_to_owner().items())
-        if email not in signed_up
-    ]
+    pending = [{"email": email, "owner": owner} for email, owner in sorted(email_to_owner().items()) if email not in signed_up]
     # the machines an erase may take along: those of an owner label nobody else has
     holders = collections.Counter([row["owner"] for row in rows if row["owner"]] + [row["owner"] for row in pending])
     for row in rows:
@@ -322,7 +318,7 @@ PICTURE_HOSTS = (".googleusercontent.com", "avatars.githubusercontent.com")
 
 
 def picture_url(account: Any):
-    """ the account's profile photo URL when it is an https one on a photo host, else "" """
+    """the account's profile photo URL when it is an https one on a photo host, else "" """
     url = account.picture
     parts = urllib.parse.urlsplit(url)
     host = parts.hostname or ""
@@ -351,13 +347,13 @@ def security_headers(response: flask.Response):
 
 @app.route("/app/health", methods=["GET"])
 def health() -> Response:
-    """ The server is up and answering. """
+    """The server is up and answering."""
     return flask.jsonify({"status": "ok"})
 
 
 @app.route("/app/version", methods=["GET"])
 def version() -> Response:
-    """ the build serving: deploy_date and git_describe (the deploy stamp), built_at, started_at and revision """
+    """the build serving: deploy_date and git_describe (the deploy stamp), built_at, started_at and revision"""
     info = dict(app.config["BUILD_INFO"])
     # Cloud Run injects the serving revision name at runtime
     info["revision"] = os.environ.get("K_REVISION", "local")
@@ -367,28 +363,27 @@ def version() -> Response:
 
 @app.route("/api/config", methods=["GET"])
 def api_config() -> Response:
-    """ what the sign-in page needs: which ways in this server offers """
-    return flask.jsonify({
-        "signed_in": auth.current_user() is not None,
-        "dev_login": auth.dev_login_enabled(),
-        "password_min_length": auth.PASSWORD_MIN_LENGTH,
-        # every provider the page knows about, so it can grey out the ones this server cannot offer
-        "providers": {key: p.configured for key, p in auth.OAUTH_PROVIDERS.items()},
-    })
+    """what the sign-in page needs: which ways in this server offers"""
+    return flask.jsonify(
+        {
+            "signed_in": auth.current_user() is not None,
+            "dev_login": auth.dev_login_enabled(),
+            "password_min_length": auth.PASSWORD_MIN_LENGTH,
+            # every provider the page knows about, so it can grey out the ones this server cannot offer
+            "providers": {key: p.configured for key, p in auth.OAUTH_PROVIDERS.items()},
+        }
+    )
 
 
 def get_machines():
-    """ list all instances in all zones """
+    """list all instances in all zones"""
     request = compute.instances().aggregatedList(project=project_id)
     all_instances: list[dict[str, Any]] = []
     while request is not None:
         response = request.execute(http=api_http())
         for instances_data in response["items"].values():
             all_instances.extend(instances_data.get("instances", []))
-        request = compute.instances().aggregatedList_next(
-                previous_request=request,
-                previous_response=response
-        )
+        request = compute.instances().aggregatedList_next(previous_request=request, previous_response=response)
     data = []
     for number, instance in enumerate(all_instances):
         interfaces = instance.get("networkInterfaces", [])
@@ -396,15 +391,17 @@ def get_machines():
         # GCP reports a stopped machine as TERMINATED, which reads as if the
         # machine is gone; show the friendlier name
         status = instance["status"]
-        data.append({
-            "name": instance["name"],
-            "status": "STOPPED" if status == "TERMINATED" else status,
-            "owner": instance.get("labels", {}).get("owner", "unknown"),
-            "ip": access_configs[0].get("natIP", "N/A") if access_configs else "N/A",
-            "zone": instance["zone"].split("/")[-1],
-            "number": number,
-            "turns_off_at": turns_off_at(instance),
-        })
+        data.append(
+            {
+                "name": instance["name"],
+                "status": "STOPPED" if status == "TERMINATED" else status,
+                "owner": instance.get("labels", {}).get("owner", "unknown"),
+                "ip": access_configs[0].get("natIP", "N/A") if access_configs else "N/A",
+                "zone": instance["zone"].split("/")[-1],
+                "number": number,
+                "turns_off_at": turns_off_at(instance),
+            }
+        )
     return data
 
 
@@ -425,7 +422,7 @@ def turns_off_at(instance: dict[str, Any]) -> str | None:
 
 @app.route("/verify", methods=["GET"])
 def verify_page() -> Response:
-    """ where the mailed link leads: its page asks for the password (the token is in the address, see verify.html) """
+    """where the mailed link leads: its page asks for the password (the token is in the address, see verify.html)"""
     return flask.send_from_directory(HTML_DIR, "verify.html")
 
 
@@ -443,19 +440,19 @@ def favicon() -> Response:
 
 @app.route("/privacy", methods=["GET"])
 def privacy_page() -> Response:
-    """ what the site keeps about its users; public, Google's consent screen links to it """
+    """what the site keeps about its users; public, Google's consent screen links to it"""
     return flask.send_from_directory(HTML_DIR, "privacy.html")
 
 
 @app.route("/about", methods=["GET"])
 def about_page() -> Response:
-    """ what Machines is, who wrote it, and the build serving (its page reads /app/version); public """
+    """what Machines is, who wrote it, and the build serving (its page reads /app/version); public"""
     return flask.send_from_directory(HTML_DIR, "about.html")
 
 
 @app.route("/", methods=["GET"])
 def root() -> Response | str:
-    """ the sign-in page, or the machines the signed-in user may control """
+    """the sign-in page, or the machines the signed-in user may control"""
     user = auth.current_user()
     if user is None:
         # The card a shared link shows needs whole addresses (og:url, og:image): this site's own,
@@ -499,7 +496,7 @@ def root() -> Response | str:
 
 
 def known_owners(machines: list[dict[str, Any]]):
-    """ the owner labels an admin may assign: the roster's and those of existing machines """
+    """the owner labels an admin may assign: the roster's and those of existing machines"""
     return sorted(set(email_to_owner().values()) | {m["owner"] for m in machines if m["owner"] != "unknown"})
 
 
@@ -553,7 +550,7 @@ def account_picture() -> Response:
 @app.route("/key", methods=["GET"])
 @auth.login_required
 def download_key() -> Response:
-    """ the machine's private ssh key, as a file, for its student or an admin """
+    """the machine's private ssh key, as a file, for its student or an admin"""
     name = flask.request.args["name"]
     get_instance_for(auth.current_user(), name, flask.request.args["zone"])
     try:
@@ -625,10 +622,14 @@ def erase() -> Response:
     if any(datastore_client.get(key) is None for key in roster_keys):
         flask.abort(404, "The roster has no such address.")
     # the machines go first: should one fail, the students are still there to erase again
-    deleted = sorted({name for email in emails for name in by_email[email]["machines"]}) if flask.request.form.get("machines") else []
+    deleted = (
+        sorted({name for email in emails for name in by_email[email]["machines"]}) if flask.request.form.get("machines") else []
+    )
     for machine in machines:
         if machine["name"] in deleted:
-            compute.instances().delete(project=project_id, zone=machine["zone"], instance=machine["name"]).execute(http=api_http())
+            compute.instances().delete(project=project_id, zone=machine["zone"], instance=machine["name"]).execute(
+                http=api_http()
+            )
             provision.delete_key(secret_manager, project_id, machine["name"], http=api_http())
     for email in emails:
         users.erase(datastore_client, email)
@@ -642,19 +643,24 @@ def erase() -> Response:
 
 
 def erased_message(emails: list[str], listed: list[str], deleted: list[str]) -> list[str]:
-    """ what an erase did, a sentence each: the accounts, their machines, what the roster still holds, the roster addresses """
+    """what an erase did, a sentence each: the accounts, their machines, what the roster still holds, the roster addresses"""
+
     def it(names: list[str]) -> str:
         return "it" if len(names) == 1 else "them"
+
     message = []
     if emails:
         one = len(emails) == 1
-        message.append(f"Erased {', '.join(emails)}: the account{'' if one else 's'} and every way {'it' if one else 'they'} signed in.")
+        message.append(
+            f"Erased {', '.join(emails)}: the account{'' if one else 's'} and every way {'it' if one else 'they'} signed in."
+        )
     if deleted:
         message.append(f"Deleting {', '.join(deleted)} and everything on {it(deleted)}.")
     still = [email for email in emails if email in email_to_owner()]
     if still:
         message.append(
-            "The roster still lists the address, so it can sign up again." if len(emails) == 1
+            "The roster still lists the address, so it can sign up again."
+            if len(emails) == 1
             else f"The roster still lists {', '.join(still)}, so {it(still)} can sign up again."
         )
     if listed:
@@ -668,7 +674,7 @@ def erased_message(emails: list[str], listed: list[str], deleted: list[str]) -> 
 @app.route("/account/name", methods=["POST"])
 @auth.login_required
 def set_name() -> Response:
-    """ the signed-in person chooses what they are called """
+    """the signed-in person chooses what they are called"""
     name = " ".join(flask.request.form.get("name", "").split())
     if not name or len(name) > users.NAME_MAX_LENGTH or not name.isprintable():
         return done(f"A name is 1 to {users.NAME_MAX_LENGTH} printable characters.")
@@ -677,7 +683,7 @@ def set_name() -> Response:
 
 
 def done(message: str) -> Response:
-    """ back to the machines page, which shows the message on top """
+    """back to the machines page, which shows the message on top"""
     flask.flash(message)
     return flask.redirect(flask.url_for("root"))
 
@@ -706,8 +712,10 @@ def create() -> Response:
     names = {m["name"] for m in get_machines() if m["owner"] == owner}
     if len(names) >= user.machine_limit:
         limit = user.machine_limit
-        return done(f"You have {len(names)} machine{'' if len(names) == 1 else 's'}, "
-                    f"as many as you may have ({limit}). Ask your instructor for more.")
+        return done(
+            f"You have {len(names)} machine{'' if len(names) == 1 else 's'}, "
+            f"as many as you may have ({limit}). Ask your instructor for more."
+        )
     number = provision.next_number(owner, names)
     if provision.instance_name(owner, number) is None:
         flask.abort(400, "Your assignment does not make a valid machine name. Contact your instructor.")
@@ -720,16 +728,13 @@ def create() -> Response:
         if error.resp.status == 409:  # a second click, or one of that name still being deleted
             return done("That machine is already being created or deleted. Refresh in a minute.")
         raise
-    return done(
-        f"Creating machine {name}. It takes a minute or two: refresh until it has an IP, "
-        "then download its key."
-    )
+    return done(f"Creating machine {name}. It takes a minute or two: refresh until it has an IP, then download its key.")
 
 
 @app.route("/start", methods=["POST"])
 @auth.login_required
 def start() -> Response:
-    """ start a stopped machine, or resume a suspended one """
+    """start a stopped machine, or resume a suspended one"""
     name, zone, instance = instance_from_form()
     if instance["status"] == "TERMINATED":
         compute.instances().start(project=project_id, zone=zone, instance=name).execute(http=api_http())
@@ -746,7 +751,7 @@ def start() -> Response:
 @app.route("/stop", methods=["POST"])
 @auth.login_required
 def stop() -> Response:
-    """ stop a running machine: its disk stays, what runs in memory does not """
+    """stop a running machine: its disk stays, what runs in memory does not"""
     name, zone, instance = instance_from_form()
     if instance["status"] != "RUNNING":
         return done(busy(name, instance))
@@ -757,7 +762,7 @@ def stop() -> Response:
 @app.route("/delete", methods=["POST"])
 @auth.login_required
 def delete() -> Response:
-    """ delete a machine, its disk and its key, for good """
+    """delete a machine, its disk and its key, for good"""
     name, zone, _instance = instance_from_form()
     compute.instances().delete(project=project_id, zone=zone, instance=name).execute(http=api_http())
     provision.delete_key(secret_manager, project_id, name, http=api_http())
@@ -765,19 +770,16 @@ def delete() -> Response:
 
 
 def busy(name: str, instance: dict[str, Any]) -> str:
-    """ what to say when the machine is not in a state the action applies to """
+    """what to say when the machine is not in a state the action applies to"""
     status = "STOPPED" if instance["status"] == "TERMINATED" else instance["status"]
     return f"Machine {name} is {status} right now. Refresh and try again in a minute."
 
 
 @app.errorhandler(HttpError)
 def handle_gcp_error(error: HttpError) -> tuple[str, int]:
-    """ show google api failures as a readable message instead of a stack trace """
+    """show google api failures as a readable message instead of a stack trace"""
     return (
-        (
-            f"Google Cloud API call failed: {markupsafe.escape(error.reason)}"
-            "<br/>Go back, refresh and try again."
-        ),
+        (f"Google Cloud API call failed: {markupsafe.escape(error.reason)}<br/>Go back, refresh and try again."),
         502,
     )
 

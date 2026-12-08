@@ -71,7 +71,7 @@ def instance_name(owner: str, number: int) -> str | None:
 
 
 def next_number(owner: str, names: Container[str | None]) -> int:
-    """ the lowest machine number of owner that none of names (existing instance names) uses """
+    """the lowest machine number of owner that none of names (existing instance names) uses"""
     number = 1
     while instance_name(owner, number) in names:
         number += 1
@@ -79,22 +79,26 @@ def next_number(owner: str, names: Container[str | None]) -> int:
 
 
 def generate_key_pair(comment: str) -> tuple[str, str]:
-    """ a new ed25519 ssh key pair: (private key in OpenSSH format, public key line ending in comment) """
+    """a new ed25519 ssh key pair: (private key in OpenSSH format, public key line ending in comment)"""
     key = Ed25519PrivateKey.generate()
     private = key.private_bytes(
         serialization.Encoding.PEM,
         serialization.PrivateFormat.OpenSSH,
         serialization.NoEncryption(),
     ).decode()
-    public = key.public_key().public_bytes(
-        serialization.Encoding.OpenSSH,
-        serialization.PublicFormat.OpenSSH,
-    ).decode()
+    public = (
+        key.public_key()
+        .public_bytes(
+            serialization.Encoding.OpenSSH,
+            serialization.PublicFormat.OpenSSH,
+        )
+        .decode()
+    )
     return private, f"{public} {comment}"
 
 
 def store_key(secrets: Any, project_id: str | None, name: str, owner: str, private_key: str, http: Any = None) -> None:
-    """ stores a machine's private key as the newest version of its secret, creating the secret on first use """
+    """stores a machine's private key as the newest version of its secret, creating the secret on first use"""
     secret_id = KEY_SECRET_PREFIX + name
     parent = f"projects/{project_id}"
     try:
@@ -116,14 +120,14 @@ def store_key(secrets: Any, project_id: str | None, name: str, owner: str, priva
 
 
 def read_key(secrets: Any, project_id: str | None, name: str, http: Any = None) -> bytes:
-    """ a machine's private key, as bytes, from the newest version of its secret """
+    """a machine's private key, as bytes, from the newest version of its secret"""
     secret = f"projects/{project_id}/secrets/{KEY_SECRET_PREFIX}{name}/versions/latest"
     version = secrets.projects().secrets().versions().access(name=secret).execute(http=http)
     return base64.b64decode(version["payload"]["data"])
 
 
 def delete_key(secrets: Any, project_id: str | None, name: str, http: Any = None) -> bool:
-    """ deletes a machine's key secret; True if there was one """
+    """deletes a machine's key secret; True if there was one"""
     try:
         secrets.projects().secrets().delete(
             name=f"projects/{project_id}/secrets/{KEY_SECRET_PREFIX}{name}",
@@ -136,23 +140,31 @@ def delete_key(secrets: Any, project_id: str | None, name: str, http: Any = None
 
 
 def instance_body(name: str, zone: str, owner: str, ssh_keys: list[str]):
-    """ the insert request for a machine; ssh_keys are the public key lines its ubuntu user accepts """
+    """the insert request for a machine; ssh_keys are the public key lines its ubuntu user accepts"""
     return {
         "name": name,
         "machineType": f"zones/{zone}/machineTypes/{MACHINE_TYPE}",
-        "networkInterfaces": [{
-            "network": "global/networks/default",
-            "accessConfigs": [{"name": "External NAT", "type": "ONE_TO_ONE_NAT"}],
-        }],
-        "metadata": {"items": [{
-            "key": "ssh-keys",
-            "value": "\n".join(f"{DEFAULT_USER}:{key}" for key in ssh_keys),
-        }]},
-        "disks": [{
-            "boot": True,
-            "autoDelete": True,
-            "initializeParams": {"sourceImage": BOOT_IMAGE, "diskSizeGb": DISK_GB},
-        }],
+        "networkInterfaces": [
+            {
+                "network": "global/networks/default",
+                "accessConfigs": [{"name": "External NAT", "type": "ONE_TO_ONE_NAT"}],
+            }
+        ],
+        "metadata": {
+            "items": [
+                {
+                    "key": "ssh-keys",
+                    "value": "\n".join(f"{DEFAULT_USER}:{key}" for key in ssh_keys),
+                }
+            ]
+        },
+        "disks": [
+            {
+                "boot": True,
+                "autoDelete": True,
+                "initializeParams": {"sourceImage": BOOT_IMAGE, "diskSizeGb": DISK_GB},
+            }
+        ],
         "labels": {"owner": owner},
         "scheduling": dict(RUN_LIMIT),
         "advancedMachineFeatures": {"enableNestedVirtualization": True},
@@ -180,7 +192,7 @@ def free_machines(compute: Any, project_id: str | None, zone: str, http: Any = N
 
 
 def pick_zone(compute: Any, project_id: str | None, http: Any = None) -> str | None:
-    """ the first allowed zone whose region has room for one more running machine, or None """
+    """the first allowed zone whose region has room for one more running machine, or None"""
     for zone in ALLOWED_ZONES:
         free = free_machines(compute, project_id, zone, http=http)
         if free is None or free > 0:

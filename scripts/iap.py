@@ -34,6 +34,7 @@ STUDENTS_FILE = os.path.join(
     "students.txt",
 )
 
+
 def read_students() -> list[tuple[str, str | None]]:
     """
     Reads the students file and returns a list of (owner, email) pairs,
@@ -57,12 +58,14 @@ def read_students() -> list[tuple[str, str | None]]:
             students.append((parts[0], parts[1] if len(parts) > 1 else None))
     return students
 
+
 # The role IAP checks before letting a user through to the app.
 ROLE = "roles/iap.httpsResourceAccessor"
 
 # Where the app is deployed. Keep in sync with gcp_service/gcp_region in .gcp.conf.
 SERVICE = "machines"
 REGION = "us-central1"
+
 
 def require_default_account(credentials: Any) -> None:
     """
@@ -83,6 +86,7 @@ def require_default_account(credentials: Any) -> None:
             "GOOGLE_APPLICATION_CREDENTIALS / open a fresh shell), then re-run."
         )
 
+
 def get_project_number(project_id: str | None, credentials: Any):
     """
     Returns the numeric project number for a project id. The IAP IAM resource
@@ -92,11 +96,13 @@ def get_project_number(project_id: str | None, credentials: Any):
     project = crm.projects().get(projectId=project_id).execute()
     return project["projectNumber"]
 
+
 def iap_resource(project_number: str) -> str:
     """
     Returns the IAM resource path of the IAP-protected Cloud Run service.
     """
     return f"projects/{project_number}/iap_web/cloud_run-{REGION}/services/{SERVICE}"
+
 
 def read_student_emails() -> list[str]:
     """
@@ -114,11 +120,13 @@ def read_student_emails() -> list[str]:
             emails.append(email)
     return emails
 
+
 def get_policy(iap: Any, resource: str):
     """
     Returns the current IAM policy of the IAP resource.
     """
     return iap.v1().getIamPolicy(resource=resource, body={}).execute()
+
 
 def set_policy(iap: Any, resource: str, policy: dict[str, Any]):
     """
@@ -126,6 +134,7 @@ def set_policy(iap: Any, resource: str, policy: dict[str, Any]):
     from get_policy so concurrent modifications fail instead of clobbering.
     """
     return iap.v1().setIamPolicy(resource=resource, body={"policy": policy}).execute()
+
 
 def get_role_binding(policy: dict[str, Any]):
     """
@@ -140,6 +149,7 @@ def get_role_binding(policy: dict[str, Any]):
     policy["bindings"].append(binding)
     return members
 
+
 def iap_enabled(project_id: str, credentials: Any) -> bool | None:
     """
     Returns whether IAP is currently enabled on the Cloud Run service, or
@@ -147,12 +157,17 @@ def iap_enabled(project_id: str, credentials: Any) -> bool | None:
     """
     try:
         run: typing.Any = discovery.build("run", "v2", credentials=credentials)
-        service = run.projects().locations().services().get(
-            name=f"projects/{project_id}/locations/{REGION}/services/{SERVICE}"
-        ).execute()
+        service = (
+            run.projects()
+            .locations()
+            .services()
+            .get(name=f"projects/{project_id}/locations/{REGION}/services/{SERVICE}")
+            .execute()
+        )
         return bool(service.get("iapEnabled", False))
-    except (HttpError, google.auth.exceptions.GoogleAuthError, OSError):
+    except HttpError, google.auth.exceptions.GoogleAuthError, OSError:
         return None
+
 
 def status(project_id: str, iap: Any, resource: str, credentials: Any) -> None:
     """
@@ -172,6 +187,7 @@ def status(project_id: str, iap: Any, resource: str, credentials: Any) -> None:
             print(f"  {member}")
     else:
         print(f"No members hold {ROLE}; nobody can enter the app while IAP is on.")
+
 
 def grant(iap: Any, resource: str, emails: list[str]) -> None:
     """
@@ -195,6 +211,7 @@ def grant(iap: Any, resource: str, emails: list[str]) -> None:
     for email in added:
         print(f"Granted: {email}")
 
+
 def revoke(iap: Any, resource: str, emails: list[str]) -> None:
     """
     Revokes IAP web access from the given emails. Prints what happened.
@@ -216,6 +233,7 @@ def revoke(iap: Any, resource: str, emails: list[str]) -> None:
     for email in removed:
         print(f"Revoked: {email}")
 
+
 def push_mapping(project_id: str) -> None:
     """
     Replaces the email -> owner mapping in Datastore (kind "student", key =
@@ -224,11 +242,7 @@ def push_mapping(project_id: str) -> None:
     changes within about a minute, no redeploy needed.
     """
     client = datastore.Client(project=project_id)
-    wanted = {
-        email.lower(): owner
-        for owner, email in read_students()
-        if email is not None and "@" in email
-    }
+    wanted = {email.lower(): owner for owner, email in read_students() if email is not None and "@" in email}
     removed = 0
     for entity in client.query(kind="student").fetch():
         if entity.key.name not in wanted:
@@ -240,6 +254,7 @@ def push_mapping(project_id: str) -> None:
         client.put(entity)
     print(f"Datastore mapping updated: {len(wanted)} students, {removed} stale entries removed.")
 
+
 def sync(iap: Any, resource: str, project_id: str, *, prune: bool) -> None:
     """
     Grants access to every email in the students file and pushes the
@@ -250,6 +265,7 @@ def sync(iap: Any, resource: str, project_id: str, *, prune: bool) -> None:
     emails = read_student_emails()
     sync_grants(iap, resource, emails, prune=prune)
     push_mapping(project_id)
+
 
 def sync_grants(iap: Any, resource: str, emails: list[str], *, prune: bool) -> None:
     """
@@ -277,6 +293,7 @@ def sync_grants(iap: Any, resource: str, emails: list[str], *, prune: bool) -> N
     for member in extra:
         print(f"Not in file (kept, use --prune to revoke): {member.removeprefix('user:')}")
 
+
 def list_brands(iap: Any, project_number: str):
     """
     Returns the OAuth brands (consent screens) of the project. A project has
@@ -296,6 +313,7 @@ def list_brands(iap: Any, project_number: str):
         raise
     return response.get("brands", [])
 
+
 def print_brand(brand: dict[str, Any]) -> None:
     """
     Prints one OAuth brand in a readable form.
@@ -311,6 +329,7 @@ def print_brand(brand: dict[str, Any]) -> None:
             "  External and publish it in the console OAuth consent screen page."
         )
 
+
 def consent_status(iap: Any, project_number: str) -> None:
     """
     Prints the OAuth consent screen (brand) of the project, if any.
@@ -322,6 +341,7 @@ def consent_status(iap: Any, project_number: str) -> None:
     for brand in brands:
         print("OAuth consent screen:")
         print_brand(brand)
+
 
 def consent_create(iap: Any, project_number: str, title: str, email: str) -> None:
     """
@@ -335,12 +355,18 @@ def consent_create(iap: Any, project_number: str, title: str, email: str) -> Non
         for brand in brands:
             print_brand(brand)
         return
-    brand = iap.projects().brands().create(
-        parent=f"projects/{project_number}",
-        body={"applicationTitle": title, "supportEmail": email},
-    ).execute()
+    brand = (
+        iap.projects()
+        .brands()
+        .create(
+            parent=f"projects/{project_number}",
+            body={"applicationTitle": title, "supportEmail": email},
+        )
+        .execute()
+    )
     print("Created OAuth consent screen:")
     print_brand(brand)
+
 
 def show_input_sample() -> None:
     """
@@ -350,11 +376,12 @@ def show_input_sample() -> None:
     for name in ("alice", "bob", "carol"):
         print(f"{name} {name}@gmail.com")
 
+
 Command = Callable[[argparse.Namespace, dict[str, Any]], object]
 
 
 def command(parser: argparse.ArgumentParser, run: Command) -> None:
-    """ Sets what a subcommand runs. """
+    """Sets what a subcommand runs."""
     parser.set_defaults(func=run)
 
 
@@ -435,6 +462,7 @@ def main() -> None:
         "resource": iap_resource(project_number),
     }
     args.func(args, context)
+
 
 if __name__ == "__main__":
     main()

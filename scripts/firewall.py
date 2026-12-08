@@ -33,12 +33,20 @@ def require_default_account(credentials: Any) -> None:
             "GOOGLE_APPLICATION_CREDENTIALS / open a fresh shell), then re-run."
         )
 
+
 def get_compute_client() -> typing.Any:
     """Initializes and returns a Compute Engine API client."""
     credentials, _ = google.auth.default()
     return discovery.build("compute", "v1", credentials=credentials)
 
-def create_firewall_rule(project_id: str | None, compute: Any, name: str, allowed: list[dict[str, list[str] | str] | dict[str, str]] | list[dict[str, list[str] | str]], target_tag: str) -> None:
+
+def create_firewall_rule(
+    project_id: str | None,
+    compute: Any,
+    name: str,
+    allowed: list[dict[str, list[str] | str] | dict[str, str]] | list[dict[str, list[str] | str]],
+    target_tag: str,
+) -> None:
     """
     Creates a firewall rule in the project.
     """
@@ -58,6 +66,7 @@ def create_firewall_rule(project_id: str | None, compute: Any, name: str, allowe
         else:
             raise
 
+
 def add_tag_to_all_instances(project_id: str | None, compute: Any, tag: str) -> None:
     """
     Adds a network tag to all instances in the project.
@@ -74,11 +83,10 @@ def add_tag_to_all_instances(project_id: str | None, compute: Any, tag: str) -> 
                 items.append(tag)
                 tags_body = {"items": items, "fingerprint": fingerprint}
                 print(f"Adding tag '{tag}' to instance {instance_name} in {zone_name}...")
-                compute.instances().setTags(
-                    project=project_id, zone=zone_name, instance=instance_name, body=tags_body
-                ).execute()
+                compute.instances().setTags(project=project_id, zone=zone_name, instance=instance_name, body=tags_body).execute()
             else:
                 print(f"Tag '{tag}' already present on instance {instance_name}. Skipping.")
+
 
 def main() -> None:
     """Main entry point and command-line parser."""
@@ -113,6 +121,7 @@ def main() -> None:
         allowed = [{"IPProtocol": "tcp", "ports": [str(args.port)]}]
         create_firewall_rule(project_id, compute, rule_name, allowed, tag)
         add_tag_to_all_instances(project_id, compute, tag)
+
 
 if __name__ == "__main__":
     main()

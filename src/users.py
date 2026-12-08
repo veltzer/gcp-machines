@@ -65,7 +65,7 @@ UNINDEXED = ("password_hash", "picture")
 
 
 def key_name(entity: Entity):
-    """ the name of a stored entity's key; an entity read from Datastore always has one """
+    """the name of a stored entity's key; an entity read from Datastore always has one"""
     if entity.key is None:
         raise ValueError("entity has no key")
     return entity.key.name
@@ -76,7 +76,7 @@ def now() -> datetime:
 
 
 class UnverifiedEmailError(Exception):
-    """ the provider does not vouch for the person's email, so they get no account """
+    """the provider does not vouch for the person's email, so they get no account"""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -104,12 +104,12 @@ class Account:
 
     @property
     def name(self):
-        """ what to call this person: the name they set or a provider gave, else their email's local part """
+        """what to call this person: the name they set or a provider gave, else their email's local part"""
         return self.user.get("name") or self.email.split("@")[0]
 
     @property
     def picture(self):
-        """ the photo of the login signed in with, else the user's (from whichever login brought one), else "" """
+        """the photo of the login signed in with, else the user's (from whichever login brought one), else "" """
         for entity in (self.login, self.user):
             if entity is not None and entity.get("picture"):
                 return entity["picture"]
@@ -117,28 +117,28 @@ class Account:
 
     @property
     def owner(self):
-        """ the machine owner label an admin assigned, or None """
+        """the machine owner label an admin assigned, or None"""
         return self.user.get("owner")
 
     @property
     def machine_limit(self):
-        """ how many machines this account may have at once """
+        """how many machines this account may have at once"""
         limit = self.user.get("machine_limit")
         return DEFAULT_MACHINE_LIMIT if limit is None else limit
 
 
 def get_login(client: Any, subject: str):
-    """ the login entity for a subject, or None """
+    """the login entity for a subject, or None"""
     return client.get(client.key(LOGIN, subject))
 
 
 def get_user(client: Any, email: str):
-    """ the user entity for an email, or None """
+    """the user entity for an email, or None"""
     return client.get(client.key(USER, email))
 
 
 def load(client: Any, subject: str) -> Account | None:
-    """ the Account signed in with subject, or None when there is no such login or it has no user """
+    """the Account signed in with subject, or None when there is no such login or it has no user"""
     login = get_login(client, subject)
     if login is None or not login.get("user"):
         return None
@@ -166,7 +166,9 @@ def join(client: Any, login: Any):
     return user
 
 
-def sign_in(client: Any, subject: str, email: str, name: str, picture: str | None, *, verified: bool, password_hash: str | None = None) -> Account:
+def sign_in(
+    client: Any, subject: str, email: str, name: str, picture: str | None, *, verified: bool, password_hash: str | None = None
+) -> Account:
     """
     Find or create the login of a sign-in, refresh the profile fields the
     provider owns (and the password hash of an email login, when given),
@@ -198,7 +200,7 @@ def sign_in(client: Any, subject: str, email: str, name: str, picture: str | Non
 
 
 def touch(client: Any, login: Any, user: Any) -> None:
-    """ record a sign-in """
+    """record a sign-in"""
     login["last_login"] = now()
     client.put(login)
     user["last_login"] = now()
@@ -206,12 +208,12 @@ def touch(client: Any, login: Any, user: Any) -> None:
 
 
 def get_verification(client: Any, email: str):
-    """ the link mailed to an address that has not been followed yet, or None """
+    """the link mailed to an address that has not been followed yet, or None"""
     return client.get(client.key(VERIFICATION, email))
 
 
 def find_verification(client: Any, token_hash: str):
-    """ the pending verification a link's token (by its SHA-256) belongs to, or None """
+    """the pending verification a link's token (by its SHA-256) belongs to, or None"""
     query = client.query(kind=VERIFICATION)
     query.add_filter(filter=datastore.query.PropertyFilter("token_hash", "=", token_hash))
     found = list(query.fetch(limit=1))
@@ -219,7 +221,7 @@ def find_verification(client: Any, token_hash: str):
 
 
 def save_verification(client: Any, email: str, token_hash: str) -> None:
-    """ record that a link was just mailed to the address, voiding the one mailed before """
+    """record that a link was just mailed to the address, voiding the one mailed before"""
     pending = datastore.Entity(key=client.key(VERIFICATION, email), exclude_from_indexes=("sent_at",))
     pending.update({"token_hash": token_hash, "sent_at": now()})
     client.put(pending)
@@ -289,6 +291,6 @@ NAME_MAX_LENGTH = 60
 
 
 def set_name(client: Any, account: Any, name: str) -> None:
-    """ the name a person chose, kept on their user """
+    """the name a person chose, kept on their user"""
     account.user["name"] = name
     client.put(account.user)

@@ -31,14 +31,14 @@ if TYPE_CHECKING:
 
 
 def require_default_account(credentials: Any) -> None:
-    """ refuses to run as a service account; this project is administered as its owner """
+    """refuses to run as a service account; this project is administered as its owner"""
     sa_email = getattr(credentials, "service_account_email", None)
     if sa_email is not None:
         sys.exit(f"Refusing to run as service account '{sa_email}'. Set gcp_identity=default in .gcp.conf.")
 
 
 def key_name(entity: datastore.Entity) -> str:
-    """ The key name of a stored entity: one read from the datastore always has a key. """
+    """The key name of a stored entity: one read from the datastore always has a key."""
     if entity.key is None:
         raise ValueError("an entity without a key")
     name: str = entity.key.name
@@ -46,7 +46,7 @@ def key_name(entity: datastore.Entity) -> str:
 
 
 def plan(client: Client):
-    """ (logins, users, legacy keys to delete) to write, or exits listing assignment conflicts """
+    """(logins, users, legacy keys to delete) to write, or exits listing assignment conflicts"""
     legacy = [entity for entity in client.query(kind="user").fetch() if ":" in entity.key.name]
     logins = []
     users: dict[str, datastore.Entity] = {}
@@ -66,7 +66,8 @@ def plan(client: Client):
             user = users.get(email)
             if user is None:
                 user = client.get(client.key("user", email)) or datastore.Entity(
-                    key=client.key("user", email), exclude_from_indexes=("picture",))
+                    key=client.key("user", email), exclude_from_indexes=("picture",)
+                )
                 user.setdefault("email", email)
                 users[email] = user
             for field in ("name", "picture"):

@@ -190,10 +190,12 @@ def load_app(environ: dict[str, Any] | None = None) -> tuple[ModuleType, Mock]:
     fake_credentials = unittest.mock.Mock()
     # a fixed session key unless a test says otherwise, as Cloud Run would have one
     environ = {"SECRET_KEY": "test-key"} | (environ or {})
-    with unittest.mock.patch.dict(os.environ, environ, clear=True), \
-            unittest.mock.patch("google.auth.default", return_value=(fake_credentials, "test-project")), \
-            unittest.mock.patch("google.cloud.datastore.Client", return_value=FakeDatastore()), \
-            unittest.mock.patch("googleapiclient.discovery.build", return_value=fake_compute):
+    with (
+        unittest.mock.patch.dict(os.environ, environ, clear=True),
+        unittest.mock.patch("google.auth.default", return_value=(fake_credentials, "test-project")),
+        unittest.mock.patch("google.cloud.datastore.Client", return_value=FakeDatastore()),
+        unittest.mock.patch("googleapiclient.discovery.build", return_value=fake_compute),
+    ):
         sys.modules.pop("src.main", None)
         module = importlib.import_module("src.main")
     module.app.config["TESTING"] = True
@@ -266,7 +268,7 @@ def test_root_shows_sign_in_page_when_signed_out() -> None:
 
 
 def test_a_shared_link_shows_a_card() -> None:
-    """ The sign-in page says what a link to the site looks like when shared, with whole addresses. """
+    """The sign-in page says what a link to the site looks like when shared, with whole addresses."""
     module, _fake_compute = load_app()
     client = module.app.test_client()
     body = client.get("/", headers={"X-Forwarded-Proto": "https"}).get_data(as_text=True)
@@ -305,7 +307,7 @@ def test_root_lists_machines_and_survives_missing_fields() -> None:
     assert body.count("turns itself off at") == 1
     # only the running machine has an IP to copy; the others' Copy IP is disabled
     assert 'data-copy="1.2.3.4">Copy IP</button>' in body
-    assert body.count('disabled>Copy IP</button>') == 2
+    assert body.count("disabled>Copy IP</button>") == 2
 
 
 def test_actions_reject_get() -> None:
@@ -478,6 +480,7 @@ def test_student_cannot_toggle_unowned_machine() -> None:
 
 # ─── sign-in ─────────────────────────────────────────────────────────────────
 
+
 def test_email_sign_up_needs_the_mailed_link() -> None:
     """Asking for an address gives no account and no way in: only the link's reader chooses the password."""
     module, _fake_compute = load_app(ADMIN)
@@ -573,7 +576,9 @@ def test_the_answer_is_the_same_whether_or_not_the_address_has_an_account() -> N
     known = request_link(module.app.test_client(), "keren@gmail.com")
     unknown = request_link(module.app.test_client(), "nobody@example.com")
     assert known.status_code == unknown.status_code == 200
-    assert known.get_json()["message"].replace("keren@gmail.com", "X") == unknown.get_json()["message"].replace("nobody@example.com", "X")
+    assert known.get_json()["message"].replace("keren@gmail.com", "X") == unknown.get_json()["message"].replace(
+        "nobody@example.com", "X"
+    )
 
 
 def test_a_mail_that_cannot_be_sent_is_said_and_leaves_nothing() -> None:
@@ -594,7 +599,10 @@ def test_password_login_failures_look_the_same() -> None:
     no_account = sign_in(client, "b@example.com", "wrongwrong")
     assert wrong_password.status_code == no_account.status_code == 401
     assert wrong_password.get_json() == no_account.get_json()
-    assert wrong_password.get_json()["error"] == "wrong email or password (a new address signs in only after you open the link we mailed it)"
+    assert (
+        wrong_password.get_json()["error"]
+        == "wrong email or password (a new address signs in only after you open the link we mailed it)"
+    )
     # a login of another way, with no password, answers the same
     add_user(module, "google:1", "c@example.com")
     assert sign_in(client, "c@example.com", "wrongwrong").get_json() == no_account.get_json()
@@ -659,7 +667,8 @@ def test_google_email_google_did_not_verify_is_refused() -> None:
     client = module.app.test_client()
     response = google_sign_in(module, client, "9", "keren@gmail.com", verified=False)
     assert urllib.parse.unquote_plus(response.location) == (
-        "/?error=Google did not confirm an email address for you: verify one with Google and sign in again")
+        "/?error=Google did not confirm an email address for you: verify one with Google and sign in again"
+    )
     # nothing is stored, and nobody is signed in
     assert not [key for key in module.datastore_client.entities if key[0] in ("login", "user")]
     assert 'id="email-form"' in client.get("/").get_data(as_text=True)
@@ -686,8 +695,10 @@ def google_sign_in(_module: ModuleType, client: Any, sub: str, email: str, *, ve
     with client.session_transaction() as session:
         state = session["oauth_state"]
     claims = {"sub": sub, "email": email, "email_verified": verified, "name": email.split("@", maxsplit=1)[0], "picture": ""}
-    with unittest.mock.patch("src.auth.exchange_code", return_value={"id_token": "signed"}), \
-            unittest.mock.patch("src.auth.verify_google_token", return_value=claims) as verify:
+    with (
+        unittest.mock.patch("src.auth.exchange_code", return_value={"id_token": "signed"}),
+        unittest.mock.patch("src.auth.verify_google_token", return_value=claims) as verify,
+    ):
         response = client.get(f"/auth/login?state={state}&code=c")
         assert response.status_code == 302
     verify.assert_called_once_with("signed")
@@ -700,8 +711,10 @@ def github_sign_in(client: Any, github_id: int, email: str):
     with client.session_transaction() as session:
         state = session["oauth_state"]
     identity = (f"github:{github_id}", email, "Name", "", bool(email))
-    with unittest.mock.patch("src.auth.exchange_code", return_value={"access_token": "token"}), \
-            unittest.mock.patch("src.auth.fetch_identity", return_value=identity):
+    with (
+        unittest.mock.patch("src.auth.exchange_code", return_value={"access_token": "token"}),
+        unittest.mock.patch("src.auth.fetch_identity", return_value=identity),
+    ):
         response = client.get(f"/auth/oauth/github/callback?state={state}&code=c")
         assert response.status_code == 302
     return response
@@ -772,7 +785,8 @@ def test_github_without_a_verified_email_is_refused() -> None:
     client = module.app.test_client()
     response = github_sign_in(client, 77, "")
     assert urllib.parse.unquote_plus(response.location) == (
-        "/?error=GitHub did not confirm an email address for you: verify one with GitHub and sign in again")
+        "/?error=GitHub did not confirm an email address for you: verify one with GitHub and sign in again"
+    )
     assert not [key for key in module.datastore_client.entities if key[0] in ("login", "user")]
     assert 'id="email-form"' in client.get("/").get_data(as_text=True)
 
@@ -895,6 +909,7 @@ def test_run_app_hostnames_redirect_to_the_custom_domain() -> None:
 
 # ─── assignments ─────────────────────────────────────────────────────────────
 
+
 def test_admin_sees_who_has_which_machine() -> None:
     module, _fake_compute = load_app(ADMIN)
     set_mapping(module, {"keren@gmail.com": "keren", "raz@gmail.com": "raz"})
@@ -978,6 +993,7 @@ def test_assign_refuses_unknown_machines_and_users() -> None:
 
 # ─── erasing students ────────────────────────────────────────────────────────
 
+
 def test_admin_erases_a_student_and_every_way_they_sign_in() -> None:
     module, fake_compute = load_app(ADMIN)
     set_mapping(module, {"keren@gmail.com": "keren"})
@@ -1013,9 +1029,9 @@ def test_erase_takes_the_students_own_machines_when_asked() -> None:
     response = admin.post("/admin/erase", data={"email": "keren@gmail.com", "machines": "yes"}, follow_redirects=True)
     assert "Deleting machine-keren and everything on it" in response.get_data(as_text=True)
     fake_compute.instances.return_value.delete.assert_called_once_with(
-        project="test-project", zone="us-central1-a", instance="machine-keren")
-    secrets_of(fake_compute).delete.assert_called_once_with(
-        name="projects/test-project/secrets/machine-key-machine-keren")
+        project="test-project", zone="us-central1-a", instance="machine-keren"
+    )
+    secrets_of(fake_compute).delete.assert_called_once_with(name="projects/test-project/secrets/machine-key-machine-keren")
     assert ("user", "keren@gmail.com") not in module.datastore_client.entities
 
 
@@ -1090,9 +1106,15 @@ def test_admin_erases_several_students_at_once() -> None:
     assert 'id="erase-selected"' in body
     assert body.count('class="pick"') == 4
     assert 'class="pick" type="checkbox" data-erase="admin@gmail.com"' not in body
-    response = admin.post("/admin/erase", data={
-        "email": ["keren@gmail.com", "dana@example.com"], "roster": ["raz@gmail.com"], "machines": "yes",
-    }, follow_redirects=True)
+    response = admin.post(
+        "/admin/erase",
+        data={
+            "email": ["keren@gmail.com", "dana@example.com"],
+            "roster": ["raz@gmail.com"],
+            "machines": "yes",
+        },
+        follow_redirects=True,
+    )
     body = response.get_data(as_text=True)
     assert "Erased dana@example.com, keren@gmail.com: the accounts and every way they signed in." in body
     assert "Deleting machine-keren and everything on it." in body
@@ -1103,7 +1125,8 @@ def test_admin_erases_several_students_at_once() -> None:
     assert [s.key.name for s in module.datastore_client.students] == ["keren@gmail.com"]
     # only keren's machine goes: raz's is not of an account that was erased
     fake_compute.instances.return_value.delete.assert_called_once_with(
-        project="test-project", zone="us-central1-a", instance="machine-keren")
+        project="test-project", zone="us-central1-a", instance="machine-keren"
+    )
 
 
 def test_an_erase_of_several_is_all_or_nothing() -> None:
@@ -1120,6 +1143,7 @@ def test_an_erase_of_several_is_all_or_nothing() -> None:
 
 
 # ─── machine keys ────────────────────────────────────────────────────────────
+
 
 def set_key(fake_compute: Mock, private_key: str):
     """Makes the fake Secret Manager hold a machine key; returns the access mock."""
@@ -1187,6 +1211,7 @@ def test_cards_offer_key_and_ssh_command() -> None:
 
 
 # ─── creating and deleting machines ──────────────────────────────────────────
+
 
 def set_quota(fake_compute: Mock, free_cpus: int) -> None:
     """Makes every region report free_cpus CPUs of quota left."""
@@ -1370,7 +1395,8 @@ def test_a_machine_whose_key_cannot_be_stored_is_removed() -> None:
     instances = fake_compute.instances.return_value
     instances.insert.return_value.execute.return_value = {"name": "operation-1"}
     secrets_of(fake_compute).addVersion.return_value.execute.side_effect = HttpError(
-        unittest.mock.Mock(status=403, reason="Forbidden"), b"")
+        unittest.mock.Mock(status=403, reason="Forbidden"), b""
+    )
     response = signed_in_client(module, "dana@gmail.com").post("/create")
     assert response.status_code == 502
     instances.delete.assert_called_once_with(project="test-project", zone="us-central1-a", instance="machine-dana-1")
@@ -1391,8 +1417,7 @@ def test_student_deletes_their_machine_and_its_key() -> None:
     response = client.post("/delete", data={"name": "machine-keren", "zone": "us-central1-a"}, follow_redirects=True)
     assert "Deleting machine machine-keren" in response.get_data(as_text=True)
     instances.delete.assert_called_once_with(project="test-project", zone="us-central1-a", instance="machine-keren")
-    secrets_of(fake_compute).delete.assert_called_once_with(
-        name="projects/test-project/secrets/machine-key-machine-keren")
+    secrets_of(fake_compute).delete.assert_called_once_with(name="projects/test-project/secrets/machine-key-machine-keren")
 
 
 def test_delete_asks_first() -> None:
@@ -1411,20 +1436,21 @@ def test_owner_labels_become_valid_machine_names() -> None:
 
 # ─── email sign-in helpers ───────────────────────────────────────────────────
 
+
 def request_link(client: Any, email: str = "dana@proton.me"):
-    """ asks for a link by mail, giving the address only """
+    """asks for a link by mail, giving the address only"""
     return client.post("/auth/email/register", json={"email": email})
 
 
 def mailed_token(module: ModuleType, email: str):
-    """ the token of the last link mailed to email """
+    """the token of the last link mailed to email"""
     link = [link for to, link in module.app.config["MAILER"].sent if to == email][-1]
     assert link.startswith("http://localhost/verify?token=")
     return link.split("token=")[1]
 
 
 def register(module: ModuleType, client: Any, email: str = "dana@proton.me", password: str = "longenough"):
-    """ asks for a link, follows it, chooses the password: signed in """
+    """asks for a link, follows it, chooses the password: signed in"""
     request_link(client, email)
     token = mailed_token(module, email.strip().lower())
     response = client.post("/auth/email/password", json={"token": token, "password": password})
@@ -1469,11 +1495,14 @@ def test_the_about_page_and_no_build_in_the_footers() -> None:
         assert '<a href="/privacy">Privacy</a> &middot; <a href="/about">About</a>' in page
 
 
-@pytest.mark.parametrize(("subject", "icon", "name"), [
-    ("google:1234", "google", "Google"),
-    ("github:5678", "github", "GitHub"),
-    ("email:keren@gmail.com", "email", "email and password"),
-])
+@pytest.mark.parametrize(
+    ("subject", "icon", "name"),
+    [
+        ("google:1234", "google", "Google"),
+        ("github:5678", "github", "GitHub"),
+        ("email:keren@gmail.com", "email", "email and password"),
+    ],
+)
 def test_top_bar_shows_how_the_user_signed_in(subject: str, icon: str, name: str) -> None:
     module, _fake_compute = load_app(ADMIN)
     client = signed_in_client(module, email="keren@gmail.com", subject=subject)
@@ -1484,6 +1513,7 @@ def test_top_bar_shows_how_the_user_signed_in(subject: str, icon: str, name: str
 
 
 # ─── thread safety and response headers ─────────────────────────────────────
+
 
 def test_each_thread_gets_its_own_api_connection() -> None:
     module, fake_compute = load_app()
@@ -1536,8 +1566,8 @@ def test_the_settings_button_opens_a_dialog_to_set_the_name() -> None:
     module.datastore_client.entities[("user", "keren@gmail.com")]["name"] = "Keren"
     body = signed_in_client(module, "keren@gmail.com").get("/").get_data(as_text=True)
     assert 'id="settings-button"' in body
-    dialog = body[body.index('<dialog id="settings-dialog"'):]
-    dialog = dialog[:dialog.index("</dialog>")]
+    dialog = body[body.index('<dialog id="settings-dialog"') :]
+    dialog = dialog[: dialog.index("</dialog>")]
     assert 'action="/account/name"' in dialog
     assert 'id="settings-name" name="name" type="text" value="Keren"' in dialog
     # the name is set there only, not in the account panel
@@ -1565,7 +1595,11 @@ def test_no_photo_no_image() -> None:
     assert 'class="avatar"' not in client.get("/").get_data(as_text=True)
     assert client.get("/account/picture").status_code == 404
     # nor a photo from anywhere but the providers' photo hosts
-    for url in ("http://avatars.githubusercontent.com/u/7", "https://evil.example/x.png", "https://googleusercontent.com.evil.example/x"):
+    for url in (
+        "http://avatars.githubusercontent.com/u/7",
+        "https://evil.example/x.png",
+        "https://googleusercontent.com.evil.example/x",
+    ):
         module.datastore_client.entities[("login", "email:keren@gmail.com")]["picture"] = url
         assert client.get("/account/picture").status_code == 404
     assert module.app.test_client().get("/account/picture").status_code == 302  # signed out: to sign-in

@@ -42,7 +42,7 @@ ASSIGNED_FIELDS = ("owner", "machine_limit")
 
 
 def require_default_account(credentials: Any) -> None:
-    """ refuses to run as a service account; this project is administered as its owner """
+    """refuses to run as a service account; this project is administered as its owner"""
     sa_email = getattr(credentials, "service_account_email", None)
     if sa_email is not None:
         sys.exit(f"Refusing to run as service account '{sa_email}'. Set gcp_identity=default in .gcp.conf.")
@@ -60,7 +60,7 @@ def unproven(login: Any):
 
 
 def key_name(entity: datastore.Entity) -> str:
-    """ The key name of a stored entity: one read from the datastore always has a key. """
+    """The key name of a stored entity: one read from the datastore always has a key."""
     if entity.key is None:
         raise ValueError("an entity without a key")
     name: str = entity.key.name
@@ -68,7 +68,7 @@ def key_name(entity: datastore.Entity) -> str:
 
 
 def plan(logins: list[Any]) -> tuple[list[Entity], list[Entity], list[Entity]]:
-    """ (logins to delete, logins to strip, unproven logins that carry an assignment) """
+    """(logins to delete, logins to strip, unproven logins that carry an assignment)"""
     delete: list[datastore.Entity] = []
     strip: list[datastore.Entity] = []
     assigned: list[datastore.Entity] = []
@@ -102,7 +102,9 @@ def main() -> None:
         print(f"KEEP login {key_name(login)}: unproven, but assigned {given}")
     print(f"logins to delete: {len(delete)}, to strip: {len(strip)}, unproven with an assignment: {len(assigned)}")
     if assigned:
-        sys.exit("Unproven logins carry an assignment (KEEP above): nothing was changed. Decide what to do with them, then rerun.")
+        sys.exit(
+            "Unproven logins carry an assignment (KEEP above): nothing was changed. Decide what to do with them, then rerun."
+        )
     if not args.apply:
         print("Dry run; pass --apply to do it.")
         return
