@@ -3,27 +3,27 @@ name = "gcp-machines"
 version = "0.0.0"
 requires-python = ">=3.14"
 dependencies = [
-    "flask",
-    "google-api-python-client",
-    "google-auth",
-    "google-cloud-datastore",
-    # per-thread connections for the API clients (src/main.py api_http)
-    "google-auth-httplib2",
-    "httplib2",
-    "gunicorn",
-    "markupsafe",
-    # ed25519 ssh key pairs for new machines (src/provision.py)
-    "cryptography",
-    "pyclassifiers",
-    "requests",
+	"flask",
+	"google-api-python-client",
+	"google-auth",
+	"google-cloud-datastore",
+	# per-thread connections for the API clients (src/main.py api_http)
+	"google-auth-httplib2",
+	"httplib2",
+	"gunicorn",
+	"markupsafe",
+	# ed25519 ssh key pairs for new machines (src/provision.py)
+	"cryptography",
+	"pyclassifiers",
+	"requests",
 ]
 
 [dependency-groups]
 dev = [
-    "pyrefly",
-    "pytest",
-    "ruff",
-    "types-httplib2",
+	"pyrefly",
+	"pytest",
+	"ruff",
+	"types-httplib2",
 ]
 
 [tool.uv]
@@ -36,9 +36,9 @@ package = false
 # Warnings fail the check like errors (pyrefly lets them pass by default).
 min-severity = "warn"
 search-path = [
-    "src",
-    "scripts",
-    ".",
+	"src",
+	"scripts",
+	".",
 ]
 
 [tool.pyrefly.errors]
