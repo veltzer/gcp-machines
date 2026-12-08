@@ -21,7 +21,6 @@ body {
 	background: var(--bg);
 }
 
-
 a {
 	color: var(--accent);
 }
@@ -602,7 +601,10 @@ button:disabled:hover {
 	border: 1px solid var(--line);
 	border-radius: 14px;
 	cursor: pointer;
-	transition: border-color 0.15s, box-shadow 0.15s, transform 0.1s;
+	transition:
+		border-color 0.15s,
+		box-shadow 0.15s,
+		transform 0.1s;
 }
 
 .method img {
@@ -677,7 +679,9 @@ button:disabled:hover {
 	padding: 0.65rem 0.8rem;
 	font-weight: 400;
 	border-radius: 10px;
-	transition: border-color 0.15s, box-shadow 0.15s;
+	transition:
+		border-color 0.15s,
+		box-shadow 0.15s;
 }
 
 .field input:focus {
@@ -723,7 +727,9 @@ button.primary {
 	background: linear-gradient(135deg, #4f46e5, #2563eb);
 	border-color: transparent;
 	box-shadow: 0 6px 16px rgb(37 99 235 / 25%);
-	transition: transform 0.1s, box-shadow 0.15s;
+	transition:
+		transform 0.1s,
+		box-shadow 0.15s;
 }
 
 button.primary:hover {
@@ -859,7 +865,10 @@ button:disabled {
 .student {
 	display: grid;
 	/* the least the columns take (with the gaps and the padding, about 51rem) fits the page's 900px, so the table scrolls sideways only on a narrow screen */
-	grid-template-columns: 1.25rem minmax(10rem, 2fr) minmax(5.5rem, 1fr) minmax(7rem, 1fr) minmax(21.5rem, 1.5fr);
+	grid-template-columns: 1.25rem minmax(10rem, 2fr) minmax(5.5rem, 1fr) minmax(
+			7rem,
+			1fr
+		) minmax(21.5rem, 1.5fr);
 	align-items: center;
 	gap: 0.5rem 1rem;
 	min-width: 49.25rem;
